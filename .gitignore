@@ -1,0 +1,10 @@
+# Culegeri cu drepturi de autor, scanări și date personale: rămân doar local
+*.pdf
+date/*
+!date/chimie-organica.json
+
+# Local
+CITESTE.md
+.claude/
+node_modules/
+*.log
