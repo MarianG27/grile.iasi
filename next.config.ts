@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // Pe GitHub Pages site-ul stă într-un folder, /grile.iasi. Publicarea completează singură valoarea.
   basePath: process.env.BASE_PATH ?? '',
+  // Testele își construiesc propria copie, ca să nu o strice pe cea din out/.
+  ...(process.env.OUT_DIR && { distDir: process.env.OUT_DIR }),
   // Iconița de dezvoltare ar sta peste butoanele de jos.
   devIndicators: false,
   turbopack: {

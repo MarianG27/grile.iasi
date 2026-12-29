@@ -1,11 +1,9 @@
 // Fiecare ecran, pe fiecare mărime: nimic ieșit din pagină, nimic acoperit, totul ușor de atins și de citit.
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import { inspect, violations } from './checks';
 import { answered, button, open, pick, PHONE, QUESTIONS, withBrowser, type Page } from './helpers';
 
 withBrowser();
-const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const some = answered(['bio-001', 'bio-002', 'bio-003'], ['bio-003']);
 const verify = async (page: Page) => { await pick(page, 'A'); await button(page, 'Verifică').click(); await page.locator('[data-answer]').waitFor(); await page.getByRole('button', { name: /^Vezi (și|de ce)/ }).click(); };
 const SCREENS: { name: string; at: string; saved?: typeof some; act?: (page: Page) => Promise<void> }[] = [
@@ -25,38 +23,6 @@ const SCREENS: { name: string; at: string; saved?: typeof some; act?: (page: Pag
 ];
 const TOUCH = [[320, 568], [360, 740], [390, 844], [430, 932], [600, 960], [768, 1024], [820, 1180], [1024, 768], [1180, 820]] as const;
 const MOUSE = [[1024, 640], [1280, 720], [1366, 768], [1536, 864], [1920, 1080], [2560, 1440]] as const;
-
-/** Rulează în pagină și întoarce ce nu este în regulă. */
-const inspect = (page: Page, touch: boolean) => page.evaluate((touchScreen) => {
-  const problems: string[] = [];
-  const say = (e: Element) => `${e.tagName.toLowerCase()} „${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}”`;
-  const width = document.documentElement.clientWidth;
-  if (document.documentElement.scrollWidth > width) problems.push(`pagina are ${document.documentElement.scrollWidth}px pe un ecran de ${width}px`);
-  const shown = [...document.querySelectorAll<HTMLElement>('body *')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.sr-only, [class*="sr-only"]') && e.getBoundingClientRect().width > 0);
-  for (const e of shown) {
-    const box = e.getBoundingClientRect();
-    const scrolls = e.closest('ul')?.scrollWidth !== undefined && e.closest('ul')!.scrollWidth > e.closest('ul')!.clientWidth + 1 && getComputedStyle(e.closest('ul')!).overflowX === 'auto';
-    if (!scrolls && (box.left < -1 || box.right > width + 1)) problems.push(`iese din ecran: ${say(e)}`);
-    const style = getComputedStyle(e);
-    if (['hidden', 'clip'].includes(style.overflowX) && e.scrollWidth > e.clientWidth + 1) problems.push(`text tăiat: ${say(e)}`);
-    if (e.childElementCount === 0 && e.textContent!.trim() && parseFloat(style.fontSize) < (e.matches('sub, sup') ? 10 : 11)) problems.push(`text prea mic: ${say(e)}`);
-  }
-  if (touchScreen) for (const e of shown.filter((x) => x.matches('main a, main button, main label, header nav a, [data-bar] button'))) {
-    const box = e.getBoundingClientRect();
-    // Linkurile din text și cercurile de progres au voie să fie mai mici, dar nu sub 24px.
-    const small = e.matches('h2 a, p a, ol button');
-    if (box.height < (small ? 21 : 40) || box.width < (small ? 24 : 40)) problems.push(`greu de atins (${Math.round(box.width)}×${Math.round(box.height)}): ${say(e)}`);
-  }
-  // La capătul paginii, bara fixă nu acoperă nimic.
-  const bar = document.querySelector('[data-bar]');
-  if (bar?.checkVisibility()) {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    const last = document.querySelector('footer p:last-child')!.getBoundingClientRect();
-    if (last.bottom > bar.getBoundingClientRect().top) problems.push('bara de jos acoperă subsolul');
-    window.scrollTo(0, 0);
-  }
-  return [...new Set(problems)];
-}, touch);
 
 const checkAll = async (screen: (typeof SCREENS)[number], sizes: readonly (readonly [number, number])[], touch: boolean) => {
   const page = await open(screen.at, { saved: screen.saved, ...(touch ? { hasTouch: true, isMobile: true } : {}), viewport: { width: sizes[0][0], height: sizes[0][1] } });
@@ -95,11 +61,7 @@ describe('accesibilitate (WCAG 2.2 AA)', () => {
     const check = async (options: object) => {
       const page = await open(screen.at, { saved: screen.saved, reducedMotion: 'reduce', ...options });
       await screen.act?.(page);
-      await page.evaluate(axe);
-      const found = await page.evaluate(async () => {
-        const { violations } = await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: { id: string; nodes: { html: string; failureSummary: string }[] }[] }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
-        return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.failureSummary.slice(0, 200)}`));
-      });
+      const found = await violations(page);
       await page.context().close();
       return found;
     };

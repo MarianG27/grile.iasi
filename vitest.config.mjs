@@ -5,6 +5,8 @@ const resolve = { alias: { '@content': path.join(import.meta.dirname, 'content')
 export default defineConfig({ test: { projects: [
   // Repede: conținutul grilelor și regulile site-ului.
   { resolve, test: { name: 'grile', include: ['tests/*.test.ts'] } },
+  // Baza de date și funcția administrării, într-un PostgreSQL pornit în memorie.
+  { resolve, test: { name: 'baza', include: ['tests/db/*.test.ts'] } },
   // Într-un browser adevărat, pe site-ul construit.
   { resolve, test: { name: 'site', include: ['tests/site/*.test.ts'], globalSetup: 'tests/site/setup.ts', testTimeout: 40_000, hookTimeout: 30_000 } },
 ] } });

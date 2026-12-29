@@ -1,0 +1,14 @@
+# Setările proiectului Supabase al administrării. Nu conține chei: adresa de mai jos se vede oricum în site.
+project_id = "grile"
+
+[auth]
+# Un singur cont, al administratorului, făcut din panoul Supabase. Din site nu se poate înscrie nimeni.
+enable_signup = false
+
+[db.vault]
+# Adresa la care ceasul din baza de date cheamă funcția. La alt proiect Supabase, se schimbă aici.
+adresa = "https://ppwvxqqphbqgvpbqrkpp.supabase.co"
+
+[functions.grile]
+# Funcția verifică singură cine o cheamă: administratorul, după contul lui, sau ceasul bazei de date, după parola lui.
+verify_jwt = false

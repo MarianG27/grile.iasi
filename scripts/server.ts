@@ -4,7 +4,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 /** Bucățile de pagină cerute în avans se numesc __next.a.b.txt. Construite pe Windows, ajung în subfoldere: __next.a/b.txt. */
 const onWindows = (asked: string) => asked.replace(/__next\.(?!_)(.+)\.txt$/, (_, name: string) => `__next.${name.replaceAll('.', '/')}.txt`);

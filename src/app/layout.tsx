@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { SiteNav } from '@/components/site-nav';
 import { STORAGE_KEY } from '@/lib/storage-key';
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="continut" className="shell flex-1">{children}</main>
         <footer className="shell flex flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-small text-muted">
           <p>Grile demonstrative, scrise pentru acest site. Nu sunt subiecte oficiale.</p>
-          <p>Proiect independent, fără legătură cu UMF Iași.</p>
+          <p>Proiect independent, fără legătură cu UMF Iași. <Link href="/admin/" prefetch={false} className="rounded-sm underline-offset-4 hover:underline pointer-coarse:py-2.5">Administrare</Link></p>
         </footer>
       </body>
     </html>

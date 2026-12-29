@@ -12,5 +12,6 @@ arhiva/
 node_modules/
 .next/
 out/
+out-test/
 next-env.d.ts
 *.tsbuildinfo

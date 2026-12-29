@@ -38,6 +38,31 @@ Site-ul se actualizează singur: când modificarea ajunge pe GitHub, grilele sun
 
 Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culegerile din librării au drepturi de autor.
 
+## Administrarea
+
+La `/admin`, administratorul încarcă un test sau o carte, ca PDF sau poze. AI-ul scoate grilele, le pune pe materii și capitole și propune răspunsul corect. Administratorul le compară cu pagina originală, le corectează, le aprobă și apasă „Publică pe site”.
+
+- Contul, paginile și grilele neverificate stau într-un proiect Supabase, vizibile doar administratorului. Regulile sunt în `supabase/migrations/`.
+- Cheile Groq și GitHub stau numai în Supabase, la **Edge Functions → Secrets**: `GROQ_API_KEY` și `GITHUB_TOKEN_SITE`.
+- Citirea merge mai departe și cu pagina închisă: un ceas din baza de date cheamă funcția AI o dată pe minut, cât timp mai este ceva de lucru.
+- Planul gratuit Groq citește vreo 50 de pagini pe zi. Fără limită, paginile le poate citi un calculator cu placă video de 8 GB: dublu clic pe `Porneste cititorul.bat`. Are nevoie de [Ollama](https://ollama.com), cu `qwen3.5:9b`, și de `CALCULATOR_PAROLA` în `.env.local`. Ia pagini din aceeași coadă, deci se poate opri oricând.
+- Grilele dintr-un document marcat „Doar pentru mine” nu pot fi publicate. Regula este în baza de date.
+
+Instalarea pe un proiect Supabase nou, o singură dată:
+
+1. În `supabase/config.toml`, la `[db.vault]`, pune adresa proiectului.
+2. Fă o cheie de acces numai pentru acel proiect, la [Account → Access Tokens](https://supabase.com/dashboard/account/tokens), pune-o în `.env.local` la `SUPABASE_ACCESS_TOKEN` și rulează, cu codul proiectului în loc de `COD`:
+
+   ```
+   npx supabase config push --remote=COD
+   npx supabase db push --remote=COD
+   npx supabase functions deploy grile --use-api --remote=COD
+   ```
+
+3. Pune cheile Groq și GitHub în Supabase, la **Edge Functions → Secrets**.
+4. Fă-ți contul din panoul Supabase, la **Authentication → Users → Add user**. Primul cont devine administrator, iar din site nu se poate înscrie nimeni.
+5. Pe GitHub, la **Settings → Secrets and variables → Actions → Variables**, pune `SUPABASE_URL` și `SUPABASE_PUBLISHABLE_KEY`. Sunt publice, făcute să se vadă în site.
+
 ## Pentru cine lucrează la cod
 
 Ca să vezi o modificare înainte să o publici, ai nevoie de [Node.js](https://nodejs.org) 22.18 sau mai nou. Pe Windows, dublu clic pe `Porneste site-ul.bat`. Altfel:
@@ -53,7 +78,9 @@ npm start
 | `src/lib/` | citirea grilelor, filtrele, progresul |
 | `src/app/` | paginile: acasă, listă, rezolvare |
 | `src/components/` | elementele vizuale; `player/` este modul de rezolvare |
-| `tests/` | verificările pentru grile și pentru site |
+| `supabase/` | administrarea: baza de date și funcția care citește documentele |
+| `scripts/` | pornirea site-ului și cititorul care lucrează pe calculator |
+| `tests/` | verificările pentru grile, site și administrare |
 
 Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice găzduire, fără server. Culorile, literele și animațiile se schimbă dintr-un singur loc, `src/app/globals.css`.
 
@@ -62,7 +89,8 @@ Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice
 | `npm run dev` | pornește site-ul pentru lucru, cu modificările vizibile imediat |
 | `npm test` | verifică grilele și regulile site-ului, sub o secundă |
 | `npm run build` | pregătește paginile în `out/` |
-| `npm run test:site` | pregătește paginile și le verifică în Microsoft Edge, pe telefon, tabletă și calculator |
+| `npm run test:site` | verifică site-ul și administrarea în Microsoft Edge, pe telefon, tabletă și calculator |
+| `npm run test:db` | verifică baza de date și funcția de pe server a administrării |
 | `npm run typecheck`, `npm run lint` | verifică codul |
 
 Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`. Pe site-ul deja publicat: `SITE_URL=https://mariang27.github.io/grile.iasi npx vitest run --project site`.

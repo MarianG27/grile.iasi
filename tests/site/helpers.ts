@@ -30,9 +30,9 @@ export async function open(at = '/', { saved, ...options }: BrowserContextOption
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !m.location().url.includes('.supabase.co/')) errors.push(`${page.url()}: ${m.text()}`); });
   // O bucată de site care lipsește nu oprește pagina, dar o încetinește. Singura adresă greșită are voie să fie cea cerută de test.
-  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('nu-exista')) errors.push(`${r.status()}: ${r.url()}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('nu-exista') && !r.url().includes('.supabase.co/')) errors.push(`${r.status()}: ${r.url()}`); });
   await page.goto(to(at));
   await ready(page);
   return page;
