@@ -11,13 +11,13 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
 
-/** Rulează înainte de prima desenare. Marchează elevul care are deja progres, ca să nu vadă o clipă textul pentru vizitatori noi. */
-const returning = `try{if(localStorage.getItem('${STORAGE_KEY}'))document.documentElement.setAttribute('data-returning','')}catch(e){}`;
+/** Rulează înainte de prima desenare. Un elev cu progres sau cu o grilă cerută în adresă nu vede o clipă altceva: pagina așteaptă să le citească. */
+const waiting = `try{if(/[?&]grila=/.test(location.search)||localStorage.getItem('${STORAGE_KEY}'))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ro" className={fontVariables} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: returning }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: waiting }} /></head>
       <body className="flex min-h-dvh flex-col">
         <a href="#continut" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-strong focus:px-4 focus:py-2.5 focus:text-paper">Sari la conținut</a>
         <header className="shell flex h-15 shrink-0 items-center justify-between"><Logo /><SiteNav /></header>

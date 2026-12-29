@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseRich, plainText, shorten, typeset } from '@/components/rich-text';
-import { getNext, getPage, getSet, getSubjects, groupSubjects, PAGE_SIZE, parseFilter, parseId, parsePage, SET_LIMIT } from '@/lib/content';
+import { getNext, getPage, getPaths, getSet, getSubjects, groupSubjects, PAGE_SIZE, parsePath } from '@/lib/content';
 import { ALL, listHref, solveHref } from '@/lib/links';
-import { count, fraction, LABELS, questionCount, redoLabel, resultText, stepWindow, type Question } from '@/lib/model';
+import { count, fraction, LABELS, questionCount, redoLabel, resultText, SET_LIMIT, stepWindow, type Question } from '@/lib/model';
 import { parseProgress, scoreOf } from '@/lib/progress';
 
 /** Două mii de grile inventate de test, în 40 de capitole. Nu ajung niciodată pe site. */
@@ -45,20 +45,31 @@ describe('textele', () => {
 });
 
 describe('adresele', () => {
+  const chapter = { subject: 'biologie', chapter: 'sistemul-nervos' };
+  const subject = { subject: 'fizica', chapter: null };
+  /** Bucățile din adresă, așa cum le primește pagina. */
+  const cale = (href: string) => new URL(href, 'http://x').pathname.split('/').slice(2, -1);
   it('se scriu și se citesc la fel', () => {
-    const filter = { subject: 'biologie', chapter: 'sistemul-nervos' };
-    const read = (href: string) => Object.fromEntries(new URL(href, 'http://x').searchParams);
-    expect(solveHref(filter, 'bio-003')).toBe('/rezolva?materie=biologie&capitol=sistemul-nervos&grila=bio-003');
-    expect(parseFilter(read(solveHref(filter, 'bio-003')))).toEqual(filter);
-    expect(parseId(read(solveHref(filter, 'bio-003')))).toBe('bio-003');
-    expect([listHref(ALL), listHref(ALL, 1), listHref(ALL, 3), solveHref(ALL)]).toEqual(['/grile', '/grile', '/grile?pagina=3', '/rezolva']);
+    expect([listHref(ALL), listHref(ALL, 3), listHref(subject, 2), listHref(chapter)]).toEqual(['/grile/', '/grile/3/', '/grile/fizica/2/', '/grile/biologie/sistemul-nervos/']);
+    expect([solveHref(ALL), solveHref(chapter, 99, 'bio-100'), solveHref(chapter, 100, 'bio-101')]).toEqual(['/rezolva/', '/rezolva/biologie/sistemul-nervos/?grila=bio-100', '/rezolva/biologie/sistemul-nervos/2/?grila=bio-101']);
+    expect(parsePath()).toEqual({ filter: ALL, page: 1 });
+    expect(parsePath(cale(listHref(ALL, 3)))).toEqual({ filter: ALL, page: 3 });
+    expect(parsePath(cale(listHref(subject, 2)))).toEqual({ filter: subject, page: 2 });
+    expect(parsePath(cale(solveHref(chapter, 100, 'bio-101')))).toEqual({ filter: chapter, page: 2 });
   });
-  it('o adresă greșită înseamnă toate grilele, prima pagină', () => {
-    expect(parseFilter({ materie: 'astrologie', capitol: 'x' })).toEqual(ALL);
-    expect(parseFilter({ materie: 'fizica', capitol: 'sistemul-nervos' })).toEqual({ subject: 'fizica', chapter: null });
-    expect(parseFilter({ capitol: 'sistemul-nervos' })).toEqual(ALL);
-    expect(parseFilter({ materie: ['biologie', 'fizica'] })).toEqual({ subject: 'biologie', chapter: null });
-    expect(['0', '-2', '1.5', 'abc', '', undefined, '4'].map((pagina) => parsePage({ pagina }))).toEqual([1, 1, 1, 1, 1, 1, 4]);
+  it('fiecare grilă din fiecare listă duce la o pagină pregătită, care o conține', () => {
+    const lists = getPaths(PAGE_SIZE, many);
+    const sets = new Map(getPaths(SET_LIMIT, many).map(({ cale: parts }) => { const { filter, page } = parsePath(parts); return [parts.join('/'), new Set(getSet(filter, page, many).questions.map((q) => q.id))]; }));
+    expect(new Set(lists.map((l) => l.cale.join('/'))).size).toBe(lists.length);
+    let links = 0;
+    for (const { cale: parts } of lists) {
+      const { filter, page } = parsePath(parts);
+      const { items, start } = getPage(filter, page, many);
+      expect(items.length).toBeGreaterThan(0);
+      for (const [i, q] of items.entries()) { links += 1; if (!sets.get(cale(solveHref(filter, start + i, q.id)).join('/'))?.has(q.id)) throw new Error(`${q.id} nu este în pagina ei`); }
+    }
+    // Toate grilele, apoi pe materii, apoi pe capitole.
+    expect(links).toBe(3 * many.length);
   });
 });
 
@@ -68,26 +79,19 @@ describe('cu mii de grile', () => {
     const pages = Array.from({ length: getPage(ALL, 1, many).pages }, (_, i) => getPage(ALL, i + 1, many));
     expect(pages).toHaveLength(2000 / PAGE_SIZE);
     expect(new Set(pages.flatMap((p) => p.items.map((q) => q.id))).size).toBe(2000);
-    expect(getPage(ALL, 9999, many).page).toBe(100);
-    expect(getPage({ subject: 'nimic', chapter: null }, 1, many)).toMatchObject({ items: [], total: 0, pages: 1 });
   });
   it('un set are cel mult 100 de grile și continuă cu următoarele', () => {
     const seen: string[] = [];
-    for (let id: string | null = null, i = 0; i < 100; i++) {
-      const set = getSet(filter, id, many);
+    for (let page = 1; page < 100; page++) {
+      const set = getSet(filter, page, many);
       expect(set.questions.length).toBeLessThanOrEqual(SET_LIMIT);
       expect(set.offset).toBe(seen.length);
       seen.push(...set.questions.map((q) => q.id));
-      if (!set.nextId) break;
-      expect(getNext(filter, set, groupSubjects(many))).toEqual({ href: solveHref(filter, set.nextId), label: 'Următoarele grile' });
-      id = set.nextId;
+      const next = getNext(filter, set, groupSubjects(many));
+      if (seen.length === set.total) { expect(next).toEqual({ href: '/grile/', label: 'Alege alte grile' }); break; }
+      expect(next).toEqual({ href: `/rezolva/m1/${page + 1}/`, label: 'Următoarele grile' });
     }
     expect(seen).toEqual(many.filter((q) => q.subject.slug === 'm1').map((q) => q.id));
-  });
-  it('o grilă din mijloc deschide setul în care se află', () => {
-    const set = getSet(ALL, 'tst-1234', many);
-    expect([set.offset, set.total, set.questions.some((q) => q.id === 'tst-1234')]).toEqual([1200, 2000, true]);
-    expect(getSet(ALL, 'nu-exista', many).offset).toBe(0);
   });
   it('gruparea pe materii și capitole le numără pe toate', () => {
     const subjects = groupSubjects(many);
@@ -100,18 +104,18 @@ describe('cu mii de grile', () => {
 });
 
 describe('ce urmează după un set', () => {
-  const after = (filter: Parameters<typeof getNext>[0]) => getNext(filter, getSet(filter, null));
+  const after = (filter: Parameters<typeof getNext>[0]) => getNext(filter, getSet(filter));
   it('duce la capitolul următor, iar la ultimul capitol, în listă', () => {
     const [biologie] = getSubjects();
     expect(after({ subject: biologie.slug, chapter: biologie.chapters[0].slug })).toEqual({ href: solveHref({ subject: biologie.slug, chapter: biologie.chapters[1].slug }), label: 'Capitolul următor' });
-    expect(after({ subject: biologie.slug, chapter: biologie.chapters.at(-1)!.slug }).href).toBe('/grile');
-    expect(after({ subject: biologie.slug, chapter: null }).href).toBe('/grile');
-    expect(after(ALL)).toEqual({ href: '/grile', label: 'Alege alte grile' });
+    expect(after({ subject: biologie.slug, chapter: biologie.chapters.at(-1)!.slug }).href).toBe('/grile/');
+    expect(after({ subject: biologie.slug, chapter: null }).href).toBe('/grile/');
+    expect(after(ALL)).toEqual({ href: '/grile/', label: 'Alege alte grile' });
   });
 });
 
 describe('progresul salvat', () => {
-  const resume = { id: 'bio-004', href: '/rezolva?grila=bio-004', where: 'Ai rămas la Biologie, grila 4', stem: 'Glucoza' };
+  const resume = { id: 'bio-004', href: '/rezolva/?grila=bio-004', where: 'Ai rămas la Biologie, grila 4', stem: 'Glucoza' };
   it('se citește înapoi', () => {
     const saved = { answers: { 'bio-001': { chosen: 'B', correct: true } }, resume };
     expect(parseProgress(JSON.stringify(saved))).toEqual(saved);

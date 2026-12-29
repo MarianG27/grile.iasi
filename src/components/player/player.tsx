@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
+import { Suspense, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { NextStep, QuestionSet } from '@/lib/content';
-import { listHref, solveHref } from '@/lib/links';
+import { askFor, listHref, solveHref } from '@/lib/links';
 import { LABELS, type Filter, type Label } from '@/lib/model';
 import { forgetAnswers, rememberPlace, saveAnswer, useProgress, useReady, type Resume } from '@/lib/progress';
 import { Button } from '../button';
@@ -20,12 +20,17 @@ const NUDGE = 'Alege întâi o variantă.';
 /** Un clic pe buton nu ia cursorul de tastatură din grilă, altfel Enter ar apăsa din nou același buton. */
 const keepFocus = (e: MouseEvent) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); };
 
-export function Player({ set, filter, next }: { set: QuestionSet; filter: Filter; next: NextStep }) {
+type Props = { set: QuestionSet; filter: Filter; next: NextStep };
+
+/** Paginile sunt pregătite dinainte, iar grila cerută (?grila=…) se află abia în browser. Până atunci pagina are setul de la început. */
+export const Player = (props: Props) => <Suspense fallback={<PlayerView {...props} asked={null} />}><AskedPlayer {...props} /></Suspense>;
+// Adresa se citește mereu din browser: așa butonul Înapoi deschide grila la care ai rămas.
+const AskedPlayer = (props: Props) => <PlayerView {...props} asked={useSearchParams().get('grila')} />;
+
+function PlayerView({ set, filter, next, asked }: Props & { asked: string | null }) {
   const { questions, offset, total } = set;
   const ready = useReady();
   const { answers } = useProgress();
-  // Grila cerută se citește din adresă, nu de la server: așa butonul Înapoi al browserului deschide grila la care ai rămas.
-  const asked = useSearchParams().get('grila');
   const [picked, setPicked] = useState<Step | null>(() => { const i = questions.findIndex((q) => q.id === asked); return i < 0 ? null : i; });
   const [drafts, setDrafts] = useState<Record<string, Label>>({});
   const [nudge, setNudge] = useState(false);
@@ -52,7 +57,7 @@ export function Player({ set, filter, next }: { set: QuestionSet; filter: Filter
 
   const place = (i: number): Resume => {
     const q = questions[i];
-    return { id: q.id, href: solveHref(filter, q.id), where: `Ai rămas la ${filter.chapter ? q.chapter.name : q.subject.name}, grila ${offset + i + 1}`, stem: q.stem };
+    return { id: q.id, href: solveHref(filter, offset + i, q.id), where: `Ai rămas la ${filter.chapter ? q.chapter.name : q.subject.name}, grila ${offset + i + 1}`, stem: q.stem };
   };
   const go = (to: Step) => {
     if (typeof to === 'number' && (to < 0 || to >= questions.length)) return;
@@ -60,7 +65,7 @@ export function Player({ set, filter, next }: { set: QuestionSet; filter: Filter
     setNudge(false);
     setFresh(null);
     setPicked(to);
-    window.history.replaceState(null, '', solveHref(filter, to === 'result' ? null : questions[to].id));
+    window.history.replaceState(null, '', to === 'result' ? window.location.pathname : askFor(questions[to].id));
   };
   const choose = (label: Label) => {
     if (!question || answer) return;

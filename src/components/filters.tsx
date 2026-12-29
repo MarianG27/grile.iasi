@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { listHref } from '@/lib/links';
+import { ALL, listHref } from '@/lib/links';
 import type { Filter, Subject } from '@/lib/model';
 import { SubjectIcon } from './icons';
 import { PillRow } from './pill-row';
@@ -14,7 +14,7 @@ export function Filters({ subjects, filter }: { subjects: Subject[]; filter: Fil
   return (
     <div className="grid gap-2.5">
       <PillRow label="Materia" current={filter.subject}>
-        <li><Link href="/grile" aria-current={!subject || undefined} className={main}>Toate</Link></li>
+        <li><Link href={listHref(ALL)} aria-current={!subject || undefined} className={main}>Toate</Link></li>
         {subjects.map((s) => <li key={s.slug}><Link href={listHref({ subject: s.slug, chapter: null })} aria-current={s === subject || undefined} className={main}><SubjectIcon slug={s.slug} className="text-[1.0625rem] text-brand" />{s.name}</Link></li>)}
       </PillRow>
       {subject && (

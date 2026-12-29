@@ -21,6 +21,8 @@ export type Subject = Place & { chapters: Chapter[]; total: number };
 
 /** Ce grile se văd: toate, o materie sau un capitol. */
 export type Filter = { subject: string | null; chapter: string | null };
+/** Un set de rezolvat are cel mult 100 de grile, ca pagina să rămână ușoară. */
+export const SET_LIMIT = 100;
 
 export const formatNumber = (n: number) => n.toLocaleString('ro-RO');
 /** Scorul scurt din cercul galben: 8/10. Peste 99 de grile fracția nu mai încape, așa că rămâne doar numărul. */

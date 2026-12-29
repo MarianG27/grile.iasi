@@ -8,7 +8,7 @@ import type { Progress } from '@/lib/progress';
 import { STORAGE_KEY } from '@/lib/storage-key';
 
 /** Grilele de pe site, cu enunțul așa cum se vede pe ecran. */
-export const QUESTIONS = getSet(ALL, null).questions.map((q) => ({ ...q, stem: plainText(q.stem) }));
+export const QUESTIONS = getSet(ALL).questions.map((q) => ({ ...q, stem: plainText(q.stem) }));
 export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
 let browser: Browser;
@@ -21,15 +21,19 @@ export function withBrowser() {
   afterAll(async () => { await browser?.close(); expect(errors).toEqual([]); });
 }
 
+/** Adresa întreagă a unei pagini din site. */
+export const to = (at: string) => inject('baseUrl') + at;
 /** Deschide o pagină ca un elev nou sau, cu `saved`, ca unul care are deja progres. */
 export async function open(at = '/', { saved, ...options }: BrowserContextOptions & { saved?: Progress | string } = {}): Promise<Page> {
-  const context = await browser.newContext({ baseURL: inject('baseUrl'), viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
   if (saved) await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]);
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
-  await page.goto(at);
+  // O bucată de site care lipsește nu oprește pagina, dar o încetinește. Singura adresă greșită are voie să fie cea cerută de test.
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('nu-exista')) errors.push(`${r.status()}: ${r.url()}`); });
+  await page.goto(to(at));
   await ready(page);
   return page;
 }
@@ -50,6 +54,6 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 export const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true');
 export const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
 export const pick = (page: Page, label: Label) => page.locator(`main input[value=${label}]`).check({ force: true });
-export const pathOf = (page: Page) => { const { pathname, search } = new URL(page.url()); return pathname + search; };
+export const pathOf = (page: Page) => page.url().slice(inject('baseUrl').length);
 export const see = (page: Page, text: string | RegExp) => page.getByText(text).locator('visible=true').first().waitFor();
 export type { Page };

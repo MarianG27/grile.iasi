@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3000 -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -p 3000 -H 127.0.0.1",
+    "start": "node scripts/start.ts",
     "test": "vitest run --project grile",
     "test:site": "next build && vitest run --project site",
     "typecheck": "tsc --noEmit",

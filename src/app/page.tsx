@@ -5,7 +5,7 @@ import { ALL } from '@/lib/links';
 
 export default function HomePage() {
   const subjects = getSubjects();
-  const first = getSet(ALL, null).questions[0];
+  const first = getSet(ALL).questions[0];
   return (
     <div className="grid gap-4">
       <section className="on-brand grid items-center gap-x-10 gap-y-9 rounded-card bg-brand px-5 pt-6.5 pb-5 text-paper sm:p-9 md:grid-cols-[minmax(0,1fr)_332px] lg:grid-cols-[minmax(0,1fr)_400px] lg:px-10 lg:py-9.5">

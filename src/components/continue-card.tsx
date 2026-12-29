@@ -20,11 +20,11 @@ export function ContinueCard({ subjects, first }: { subjects: Subject[]; first: 
   const badge = score.solved ? { value: fraction(score.solved, ids.length), label: score.solved === 1 && ids.length > 99 ? 'rezolvată' : 'rezolvate' }
     : { value: formatNumber(ids.length), label: questionCount(ids.length).replace(/^\S+ /, '') };
   const next = chapters.find((c) => c.ids.some((id) => !answers[id]));
-  const restart = (gone: string[]) => { forgetAnswers(gone); router.push(solveHref(ALL, gone[0])); };
+  const restart = (gone: string[]) => { forgetAnswers(gone); router.push(solveHref(ALL, ids.indexOf(gone[0]), gone[0])); };
 
-  const content = !score.solved && !resume ? { where: 'Prima grilă', title: first.stem, action: <LinkButton href={solveHref(ALL, first.id)}>Începe</LinkButton> }
+  const content = !score.solved && !resume ? { where: 'Prima grilă', title: first.stem, action: <LinkButton href={solveHref(ALL, 0, first.id)}>Începe</LinkButton> }
     : resume && ids.includes(resume.id) && !answers[resume.id] ? { where: resume.where, title: resume.stem, action: <LinkButton href={resume.href}>Continuă</LinkButton> }
-    : next ? { where: `Urmează ${next.subject.name}`, title: next.name, action: <LinkButton href={solveHref({ subject: next.subject.slug, chapter: next.slug })}>Continuă</LinkButton> }
+    : next ? { where: `Urmează ${next.subject.name}`, title: next.name, action: <LinkButton href={solveHref({ subject: next.subject.slug, chapter: next.slug }, next.ids.findIndex((id) => !answers[id]))}>Continuă</LinkButton> }
     : score.wrong ? { where: 'Ai răspuns la toate', title: tally(score), action: <Button onClick={() => restart(ids.filter((id) => !answers[id].correct))}>{redoLabel(score.wrong)}</Button> }
     : { where: 'Ai răspuns la toate', title: 'Toate sunt corecte.', action: <Button onClick={() => restart(ids)}>Ia-le de la capăt</Button> };
 

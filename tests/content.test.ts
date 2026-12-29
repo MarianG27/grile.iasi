@@ -36,12 +36,12 @@ describe('conținutul grilelor', () => {
     expect(broken((q) => /[?:)]$/.test(q.stem))).toEqual([]);
     expect(broken((q) => /[.!]$/.test(q.explanation) && q.options.every((o) => !o.why || o.why.endsWith('.')))).toEqual([]);
   });
-  it('adresele materiilor și capitolelor sunt unice și fără diacritice', () => {
+  it('adresele materiilor și capitolelor sunt unice, fără diacritice și cu cel puțin o literă', () => {
     const subjects = getSubjects();
     expect(new Set(subjects.map((s) => s.slug)).size).toBe(subjects.length);
     for (const s of subjects) {
       expect(new Set(s.chapters.map((c) => c.slug)).size).toBe(s.chapters.length);
-      for (const { slug } of [s, ...s.chapters]) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      for (const { slug } of [s, ...s.chapters]) expect(slug).toMatch(/^(?=.*[a-z])[a-z0-9]+(-[a-z0-9]+)*$/);
     }
   });
   it('răspunsul corect nu poate fi ghicit după literă', () => {

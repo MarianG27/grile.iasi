@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answered, button, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, withBrowser, type Page } from './helpers';
+import { answered, button, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, to, withBrowser, type Page } from './helpers';
 
 withBrowser();
 const q4 = QUESTIONS[3];
@@ -9,7 +9,7 @@ const status = (page: Page) => page.getByRole('status').innerText();
 
 describe('verificarea unui răspuns', () => {
   it('răspuns greșit: arată varianta corectă, explicația și de ce nu este bună alegerea', async () => {
-    const page = await open('/rezolva?grila=bio-004');
+    const page = await open('/rezolva/?grila=bio-004');
     expect(await title(page)).toBe(q4.stem);
     await see(page, 'Explicația apare aici după ce verifici răspunsul.');
     await pick(page, 'D');
@@ -27,7 +27,7 @@ describe('verificarea unui răspuns', () => {
     expect(await step(page, 4).getAttribute('aria-label')).toBe('Grila 4, răspuns greșit');
   });
   it('răspuns corect: explicația și, la cerere, de ce nu celelalte', async () => {
-    const page = await open('/rezolva?grila=bio-004');
+    const page = await open('/rezolva/?grila=bio-004');
     await pick(page, 'B');
     await button(page, 'Verifică').click();
     await page.getByRole('heading', { name: 'Corect.' }).waitFor();
@@ -39,7 +39,7 @@ describe('verificarea unui răspuns', () => {
     expect((await saved(page)).answers['bio-004']).toEqual({ chosen: 'B', correct: true });
   });
   it('fără o variantă aleasă nu verifică nimic, ci spune ce lipsește', async () => {
-    const page = await open('/rezolva?grila=bio-001');
+    const page = await open('/rezolva/?grila=bio-001');
     await button(page, 'Verifică').click();
     await see(page, 'Alege întâi o variantă.');
     expect(await status(page)).toBe('Alege întâi o variantă.');
@@ -48,7 +48,7 @@ describe('verificarea unui răspuns', () => {
     expect(await page.getByText('Alege întâi o variantă.').count()).toBe(0);
   });
   it('alegerea se poate schimba până la verificare, iar grila se poate relua după', async () => {
-    const page = await open('/rezolva?grila=bio-001');
+    const page = await open('/rezolva/?grila=bio-001');
     await pick(page, 'A');
     await pick(page, 'C');
     await button(page, 'Verifică').click();
@@ -64,12 +64,12 @@ describe('verificarea unui răspuns', () => {
 
 describe('trecerea de la o grilă la alta', () => {
   it('înainte, înapoi și direct la un număr, cu alegerea neverificată păstrată', async () => {
-    const page = await open('/rezolva?grila=bio-001');
+    const page = await open('/rezolva/?grila=bio-001');
     expect(await button(page, 'Grila anterioară').isDisabled()).toBe(true);
     await pick(page, 'C');
     await button(page, 'Grila următoare').click();
     expect(await title(page)).toBe(QUESTIONS[1].stem);
-    expect(pathOf(page)).toBe('/rezolva?grila=bio-002');
+    expect(pathOf(page)).toBe('/rezolva/?grila=bio-002');
     await step(page, 10).click();
     expect(await title(page)).toContain('Doi rezistori');
     expect(await button(page, 'Grila următoare').isDisabled()).toBe(true);
@@ -89,13 +89,13 @@ describe('trecerea de la o grilă la alta', () => {
     await page.getByRole('heading', { name: 'Toate grilele' }).waitFor();
     await page.goBack();
     await page.getByRole('heading', { level: 1, name: /etanol/ }).waitFor();
-    expect(pathOf(page)).toBe('/rezolva?grila=chi-002');
+    expect(pathOf(page)).toBe('/rezolva/?grila=chi-002');
     await page.reload();
     await ready(page);
     expect(await title(page)).toContain('etanol');
   });
   it('butonul principal sare peste grilele rezolvate și revine la cele lăsate în urmă', async () => {
-    const page = await open('/rezolva?grila=bio-002', { saved: answered(['bio-003', 'chi-001', 'chi-002', 'chi-003', 'fiz-001', 'fiz-002', 'fiz-003']) });
+    const page = await open('/rezolva/?grila=bio-002', { saved: answered(['bio-003', 'chi-001', 'chi-002', 'chi-003', 'fiz-001', 'fiz-002', 'fiz-003']) });
     await pick(page, 'E');
     await button(page, 'Verifică').click();
     await button(page, 'Continuă').click();
@@ -109,7 +109,7 @@ describe('trecerea de la o grilă la alta', () => {
 
 describe('tot setul, de la prima grilă la rezultat', () => {
   it('zece grile, două greșite, apoi reluate până sunt toate corecte', async () => {
-    const page = await open('/rezolva');
+    const page = await open('/rezolva/');
     const wrong = ['bio-002', 'fiz-001'];
     for (const [i, q] of QUESTIONS.entries()) {
       expect(await title(page)).toBe(q.stem);
@@ -121,7 +121,7 @@ describe('tot setul, de la prima grilă la rezultat', () => {
     expect(await title(page)).toBe('Ai terminat setul.');
     await see(page, '8 corecte, 2 greșite. Greșelile merită reluate cât timp le ții minte.');
     await see(page, '8/10');
-    expect(pathOf(page)).toBe('/rezolva');
+    expect(pathOf(page)).toBe('/rezolva/');
     expect(await page.locator('section[aria-labelledby=gresite] li').count()).toBe(2);
 
     await page.getByRole('button', { name: /sânge bogat în oxigen/ }).click();
@@ -144,14 +144,14 @@ describe('tot setul, de la prima grilă la rezultat', () => {
     expect(await title(page)).toBe(QUESTIONS[0].stem);
   });
   it('un capitol cu o singură grilă, apoi capitolul următor', async () => {
-    const page = await open('/rezolva?materie=biologie&capitol=sistemul-nervos');
+    const page = await open('/rezolva/biologie/sistemul-nervos/');
     await pick(page, 'A');
     await button(page, 'Verifică').click();
     await button(page, 'Vezi rezultatul').click();
     expect(await title(page)).toBe('Răspuns corect.');
     await link(page, 'Capitolul următor').click();
     await page.getByRole('heading', { level: 1, name: /glucoza/ }).waitFor();
-    expect(pathOf(page)).toBe('/rezolva?materie=biologie&capitol=sistemul-urinar');
+    expect(pathOf(page)).toBe('/rezolva/biologie/sistemul-urinar/');
     await pick(page, 'C');
     await button(page, 'Verifică').click();
     await button(page, 'Vezi rezultatul').click();
@@ -164,7 +164,7 @@ describe('tot setul, de la prima grilă la rezultat', () => {
 
 describe('numai din tastatură', () => {
   it('literele și cifrele aleg, Enter verifică și trece mai departe, săgețile schimbă grila', async () => {
-    const page = await open('/rezolva');
+    const page = await open('/rezolva/');
     await page.keyboard.press('Enter');
     await see(page, 'Alege întâi o variantă.');
     await page.keyboard.press('a');
@@ -192,7 +192,7 @@ describe('numai din tastatură', () => {
     expect(await page.locator('[data-keys]').count()).toBe(0);
   });
   it('merge și amestecat cu mouse-ul, iar butoanele și linkurile cu cursorul pe ele rămân ale lor', async () => {
-    const page = await open('/rezolva');
+    const page = await open('/rezolva/');
     await row(page, 'B').click();
     await button(page, 'Verifică').click();
     await page.keyboard.press('Enter');
@@ -204,10 +204,10 @@ describe('numai din tastatură', () => {
     await page.keyboard.press('b');
     expect(await page.locator('main input:checked').count()).toBe(0);
     await page.keyboard.press('Enter');
-    await page.waitForURL((url) => url.pathname === '/');
+    await page.waitForURL(to('/'));
   });
   it('cu Tab se ajunge la variante, iar săgețile sus și jos le schimbă', async () => {
-    const page = await open('/rezolva?grila=bio-001');
+    const page = await open('/rezolva/?grila=bio-001');
     await step(page, 10).focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
@@ -222,7 +222,7 @@ describe('numai din tastatură', () => {
 
 describe('pe telefon', () => {
   it('atingi varianta, apoi butonul de jos, iar explicația vine în vedere', async () => {
-    const page = await open('/rezolva?grila=fiz-003', PHONE);
+    const page = await open('/rezolva/?grila=fiz-003', PHONE);
     const bar = page.locator('[data-bar]');
     await button(page, 'Verifică').tap();
     expect(await bar.innerText()).toContain('Alege întâi o variantă.');

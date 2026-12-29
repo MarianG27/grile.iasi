@@ -4,22 +4,24 @@ import { LinkButton } from '@/components/button';
 import { Filters } from '@/components/filters';
 import { QuestionMark } from '@/components/marks';
 import { RowContent, rowStyle } from '@/components/question-row';
-import { describe, getPage, getSubjects, parseFilter, parsePage, SET_LIMIT } from '@/lib/content';
+import { describe, getPage, getPaths, getSubjects, PAGE_SIZE, parsePath } from '@/lib/content';
 import { listHref, solveHref } from '@/lib/links';
-import { questionCount } from '@/lib/model';
+import { questionCount, SET_LIMIT } from '@/lib/model';
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type Props = { params: Promise<{ cale?: string[] }> };
 
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { subject, chapter } = describe(parseFilter(await searchParams));
+export const dynamicParams = false;
+export const generateStaticParams = () => getPaths(PAGE_SIZE);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { subject, chapter } = describe(parsePath((await params).cale).filter);
   return { title: chapter?.name ?? subject?.name ?? 'Toate grilele' };
 }
 
-export default async function ListPage({ searchParams }: Props) {
-  const params = await searchParams;
-  const filter = parseFilter(params);
+export default async function ListPage({ params }: Props) {
+  const { filter, page } = parsePath((await params).cale);
   const { subject, chapter } = describe(filter);
-  const { items, start, total, page, pages } = getPage(filter, parsePage(params));
+  const { items, start, total, pages } = getPage(filter, page);
   const amount = total > SET_LIMIT ? `primele ${SET_LIMIT}` : total === 1 ? 'grila' : `cele ${questionCount(total)}`;
   return (
     <div className="grid gap-4 pt-1.5">
@@ -31,7 +33,8 @@ export default async function ListPage({ searchParams }: Props) {
       <ol className="grid gap-2" start={start + 1}>
         {items.map((q, i) => (
           <li key={q.id}>
-            <Link href={solveHref(filter, q.id)} className={rowStyle}>
+            {/* Rândurile duc la același set. Încărcat în avans pentru fiecare, ar consuma degeaba datele de pe telefon. */}
+            <Link href={solveHref(filter, start + i, q.id)} prefetch={false} className={rowStyle}>
               <RowContent mark={<QuestionMark id={q.id} number={start + i + 1} />} stem={q.stem} note={chapter ? null : subject ? q.chapter.name : `${q.subject.name}, ${q.chapter.name.toLowerCase()}`} />
             </Link>
           </li>

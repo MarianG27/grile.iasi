@@ -1,13 +1,13 @@
-// Pornește site-ul pentru folosire. Îl construiește din nou doar dacă s-a schimbat ceva, apoi deschide browserul.
-// Cu `--fara-browser` îl pornește fără să deschidă nimic.
+// Pornește site-ul pe calculatorul tău, ca să vezi o modificare înainte să o publici. Îl pregătește din nou doar dacă
+// s-a schimbat ceva, apoi deschide browserul. Cu `--fara-browser` îl pornește fără să deschidă nimic.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { get } from 'node:http';
 import path from 'node:path';
+import { siteServer } from './server.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const url = 'http://127.0.0.1:3000';
-const next = (...args: string[]) => [path.join(root, 'node_modules/next/dist/bin/next'), ...args];
 
 /** Ce răspunde la adresa site-ului: site-ul nostru, alt program sau nimic. */
 const answers = () => new Promise<'site' | 'altceva' | 'nimic'>((done) => {
@@ -27,10 +27,12 @@ function changed(at: string): number {
 
 /** Construiește site-ul dacă s-a schimbat ceva de ultima dată. Întoarce fals dacă nu a reușit. */
 function prepare(): boolean {
-  const built = changed('.next/BUILD_ID');
-  if (!['src', 'content', 'next.config.ts', 'package-lock.json'].some((at) => changed(at) > built)) return true;
+  const built = changed('out/index.html');
+  // Construit pentru GitHub Pages, site-ul are alte adrese și nu ar merge aici.
+  const local = built > 0 && readFileSync(path.join(root, 'out/index.html'), 'utf8').includes('href="/grile/"');
+  if (local && !['src', 'content', 'next.config.ts', 'package-lock.json'].some((at) => changed(at) > built)) return true;
   console.log('Pregătesc site-ul. Durează câteva secunde…');
-  const { status, stdout, stderr } = spawnSync(process.execPath, next('build'), { cwd: root, encoding: 'utf8' });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, BASE_PATH: '' } });
   if (status) console.error(`${stdout}\n${stderr}\nSite-ul nu a putut fi pregătit.`);
   return status === 0;
 }
@@ -45,9 +47,8 @@ if (found === 'site') {
 } else if (!prepare()) {
   process.exitCode = 1;
 } else {
-  const server = spawn(process.execPath, next('start', '-p', '3000', '-H', '127.0.0.1'), { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
-  server.on('exit', (code) => process.exit(code ?? 0));
-  while ((await answers()) !== 'site') await new Promise((done) => setTimeout(done, 200));
-  console.log(`\nSite-ul rulează: ${url}\nLasă fereastra deschisă cât timp îl folosești. Ca să îl oprești, închide fereastra.\n`);
-  openBrowser();
+  siteServer(path.join(root, 'out')).listen(3000, '127.0.0.1', () => {
+    console.log(`\nSite-ul rulează: ${url}\nLasă fereastra deschisă cât timp îl folosești. Ca să îl oprești, închide fereastra.\n`);
+    openBrowser();
+  });
 }

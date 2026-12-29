@@ -97,8 +97,8 @@
 /* Cine lucrează din tastatură schimbă zeci de grile la rând: fără animații. */
 [data-keys] *, [data-keys] *::before, [data-keys] *::after { animation: none !important; transition: none !important; }
 
-/* Elevul care revine nu vede o clipă textul pentru vizitatori noi: așteptăm să-i citim progresul. */
-[data-returning] [data-await] { visibility: hidden; }
+/* Elevul care revine sau cere o anumită grilă nu vede o clipă altceva: așteptăm să-i citim progresul și adresa. */
+[data-waiting] [data-await] { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-property: opacity, background-color, border-color, color !important; }

@@ -1,10 +1,10 @@
 // Singurul loc care știe de unde vin grilele. Când vor fi mii, aici se schimbă citirea (de exemplu dintr-o bază de date),
-// iar paginile rămân la fel. Se folosește doar pe server.
+// iar paginile rămân la fel. Se folosește doar când se pregătesc paginile, nu în browser.
 import biologie from '@content/biologie.json';
 import chimie from '@content/chimie-organica.json';
 import fizica from '@content/fizica.json';
-import { solveHref } from './links';
-import { LABELS, type Filter, type Label, type Question, type Subject } from './model';
+import { ALL, listHref, solveHref } from './links';
+import { LABELS, SET_LIMIT, type Filter, type Label, type Question, type Subject } from './model';
 
 type RawFile = {
   materie: string; adresa: string;
@@ -51,45 +51,45 @@ function selectQuestions(questions: Question[], filter: Filter): Question[] {
 
 /** O pagină din listă, plus numărul total de grile din filtru. */
 export const PAGE_SIZE = 20;
-export function getPage(filter: Filter, page: number, all = QUESTIONS) {
+export function getPage(filter: Filter, page = 1, all = QUESTIONS) {
   const found = selectQuestions(all, filter);
-  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
-  const current = Math.min(Math.max(1, page), pages);
-  const start = (current - 1) * PAGE_SIZE;
-  return { items: found.slice(start, start + PAGE_SIZE), start, total: found.length, page: current, pages };
+  const start = (page - 1) * PAGE_SIZE;
+  return { items: found.slice(start, start + PAGE_SIZE), start, total: found.length, pages: Math.ceil(found.length / PAGE_SIZE) };
 }
 
-/** Un set de rezolvat. Cel mult 100 de grile odată, ca pagina să rămână ușoară. */
-export const SET_LIMIT = 100;
-export type QuestionSet = { questions: Question[]; offset: number; total: number; nextId: string | null };
-export function getSet(filter: Filter, startId: string | null, all = QUESTIONS): QuestionSet {
+/** Un set de rezolvat, la fel, dar cu mai multe grile odată. */
+export type QuestionSet = { questions: Question[]; offset: number; total: number };
+export function getSet(filter: Filter, page = 1, all = QUESTIONS): QuestionSet {
   const found = selectQuestions(all, filter);
-  const at = Math.max(0, found.findIndex((q) => q.id === startId));
-  const offset = Math.floor(at / SET_LIMIT) * SET_LIMIT;
-  return { questions: found.slice(offset, offset + SET_LIMIT), offset, total: found.length, nextId: found[offset + SET_LIMIT]?.id ?? null };
+  const offset = (page - 1) * SET_LIMIT;
+  return { questions: found.slice(offset, offset + SET_LIMIT), offset, total: found.length };
 }
 
 /** Ce urmează după un set terminat: restul grilelor din filtru, capitolul următor sau lista. */
 export type NextStep = { href: string; label: string };
 export function getNext(filter: Filter, set: QuestionSet, subjects = SUBJECTS): NextStep {
-  if (set.nextId) return { href: solveHref(filter, set.nextId), label: 'Următoarele grile' };
+  const after = set.offset + set.questions.length;
+  if (after < set.total) return { href: solveHref(filter, after), label: 'Următoarele grile' };
   const chapters = subjects.find((s) => s.slug === filter.subject)?.chapters ?? [];
   const at = chapters.findIndex((c) => c.slug === filter.chapter);
   const chapter = at < 0 ? undefined : chapters[at + 1];
-  return chapter ? { href: solveHref({ ...filter, chapter: chapter.slug }), label: 'Capitolul următor' } : { href: '/grile', label: 'Alege alte grile' };
+  return chapter ? { href: solveHref({ ...filter, chapter: chapter.slug }), label: 'Capitolul următor' } : { href: listHref(ALL), label: 'Alege alte grile' };
 }
 
-type Params = Record<string, string | string[] | undefined>;
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-
-/** Citește filtrul din adresă. O materie sau un capitol care nu există înseamnă „toate”. */
-export function parseFilter(params: Params): Filter {
-  const subject = SUBJECTS.find((s) => s.slug === one(params.materie));
-  const chapter = subject?.chapters.find((c) => c.slug === one(params.capitol));
-  return { subject: subject?.slug ?? null, chapter: chapter?.slug ?? null };
+/** Toate paginile de pregătit: fiecare filtru, împărțit în bucăți de câte `size` grile. */
+export function getPaths(size: number, all = QUESTIONS): { cale: string[] }[] {
+  const filters: Filter[] = [ALL, ...groupSubjects(all).flatMap((s) => [{ subject: s.slug, chapter: null }, ...s.chapters.map((c) => ({ subject: s.slug, chapter: c.slug }))])];
+  return filters.flatMap((f) => {
+    const pages = Math.ceil(selectQuestions(all, f).length / size);
+    return Array.from({ length: pages }, (_, i) => ({ cale: [f.subject, f.chapter, i ? String(i + 1) : null].filter((part) => part !== null) }));
+  });
 }
-export const parsePage = (params: Params) => { const n = Number(one(params.pagina)); return Number.isInteger(n) && n > 0 ? n : 1; };
-export const parseId = (params: Params) => one(params.grila);
+/** Citește filtrul și pagina dintr-o adresă pregătită mai sus. Un număr la sfârșit este pagina. */
+export function parsePath(cale: string[] = []): { filter: Filter; page: number } {
+  const numbered = /^\d+$/.test(cale.at(-1) ?? '');
+  const [subject = null, chapter = null] = numbered ? cale.slice(0, -1) : cale;
+  return { filter: { subject, chapter }, page: numbered ? Number(cale.at(-1)) : 1 };
+}
 
 /** Numele alese în filtru, pentru titluri. */
 export function describe(filter: Filter) {

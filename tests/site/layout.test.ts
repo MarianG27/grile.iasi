@@ -11,12 +11,12 @@ const verify = async (page: Page) => { await pick(page, 'A'); await button(page,
 const SCREENS: { name: string; at: string; saved?: typeof some; act?: (page: Page) => Promise<void> }[] = [
   { name: 'acasă, prima vizită', at: '/' },
   { name: 'acasă, cu progres', at: '/', saved: some },
-  { name: 'lista completă', at: '/grile', saved: some },
-  { name: 'lista filtrată', at: '/grile?materie=chimie-organica&capitol=aminoacizi-si-proteine' },
-  { name: 'grilă nerezolvată', at: '/rezolva?grila=fiz-003', saved: some, act: (page) => pick(page, 'C') },
-  { name: 'grilă fără alegere', at: '/rezolva?grila=chi-002', act: (page) => button(page, 'Verifică').click() },
-  { name: 'grilă verificată', at: '/rezolva?grila=bio-003', act: verify },
-  { name: 'rezultat', at: '/rezolva', saved: answered(QUESTIONS.map((q) => q.id), ['bio-003', 'fiz-002']) },
+  { name: 'lista completă', at: '/grile/', saved: some },
+  { name: 'lista filtrată', at: '/grile/chimie-organica/aminoacizi-si-proteine/' },
+  { name: 'grilă nerezolvată', at: '/rezolva/?grila=fiz-003', saved: some, act: (page) => pick(page, 'C') },
+  { name: 'grilă fără alegere', at: '/rezolva/?grila=chi-002', act: (page) => button(page, 'Verifică').click() },
+  { name: 'grilă verificată', at: '/rezolva/?grila=bio-003', act: verify },
+  { name: 'rezultat', at: '/rezolva/', saved: answered(QUESTIONS.map((q) => q.id), ['bio-003', 'fiz-002']) },
   { name: 'pagina lipsă', at: '/nu-exista' },
 ];
 const TOUCH = [[320, 568], [360, 740], [390, 844], [430, 932], [600, 960], [768, 1024], [820, 1180], [1024, 768], [1180, 820]] as const;
@@ -75,7 +75,7 @@ describe('așezarea pe ecran', () => {
 });
 
 it.concurrent('cercurile de progres stau unul lângă altul, și la zece grile, și la trei', async () => {
-  for (const [at, total] of [['/rezolva', 10], ['/rezolva?materie=fizica', 3]] as const) {
+  for (const [at, total] of [['/rezolva/', 10], ['/rezolva/fizica/', 3]] as const) {
     const page = await open(at, PHONE);
     for (const width of [320, 360, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 800 });
