@@ -34,7 +34,7 @@ export function Result({ questions, answers, next, heading, onOpen, onRestart }:
           <h2 id="gresite" className="mt-2 mb-3 text-heading font-bold">De revăzut</h2>
           <ul className="grid gap-2">
             {missed.map(({ q, i }) => (
-              <li key={q.id}>
+              <li key={q.id} data-subject={q.subject.slug}>
                 <button type="button" onClick={() => onOpen(i)} className={rowStyle}>
                   <RowContent mark={<Circle tone="wrong" size="size-8.5"><Cross strokeWidth={3} className="text-[1.0625rem]" /></Circle>} stem={q.stem} note={`Corect: ${q.correct}, ${q.options.find((o) => o.label === q.correct)!.text}`} />
                 </button>

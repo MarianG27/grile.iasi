@@ -1,5 +1,5 @@
 import { describe, expect, inject, it } from 'vitest';
-import { answered, button, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, to, withBrowser, type Page } from './helpers';
+import { answered, button, hue, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, to, withBrowser, type Page } from './helpers';
 
 withBrowser();
 const card = (page: Page) => page.getByRole('region', { name: 'Continuă' });
@@ -104,6 +104,43 @@ describe('lista de grile', () => {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
     }
+  });
+});
+
+describe('culoarea fiecărei materii', () => {
+  const COLORS = ['verde', 'portocaliu', 'albastru'];
+  it('biologia este verde, chimia portocalie și fizica albastră, pe fiecare pagină', async () => {
+    const page = await open('/');
+    const icons = page.locator('main section[data-subject]:has(h2 a) h2');
+    expect(await Promise.all([0, 1, 2].map((i) => hue(icons.nth(i), 'color')))).toEqual(COLORS);
+    expect(await Promise.all([0, 1, 2].map((i) => hue(page.locator('main section:has(h2 a) div > span').nth(i))))).toEqual(COLORS);
+    await page.goto(to('/grile/'));
+    await ready(page);
+    for (const [i, color] of [[0, 'verde'], [3, 'verde'], [4, 'portocaliu'], [6, 'portocaliu'], [7, 'albastru'], [9, 'albastru']] as const) {
+      expect([i, await hue(rows(page).nth(i).locator('a > span').first()), await hue(rows(page).nth(i).locator('a > span').first(), 'color')]).toEqual([i, color, color]);
+    }
+    for (const [i, slug] of ['biologie', 'chimie-organica', 'fizica'].entries()) {
+      await page.goto(to(`/grile/${slug}/`));
+      await ready(page);
+      expect([slug, await hue(page.locator('main [aria-current=true]').first()), await hue(page.getByRole('link', { name: /^Rezolvă/ }))]).toEqual([slug, COLORS[i], COLORS[i]]);
+    }
+  });
+  it('la rezolvare, butonul are culoarea materiei, dar corect rămâne verde și greșit roșu', async () => {
+    for (const [id, color, right, wrong] of [['bio-004', 'verde', 'B', 'D'], ['chi-002', 'portocaliu', 'D', 'C'], ['fiz-002', 'albastru', 'C', 'B']] as const) {
+      const page = await open(`/rezolva/?grila=${id}`);
+      expect([id, await hue(button(page, 'Verifică'))]).toEqual([id, color]);
+      await pick(page, wrong);
+      await button(page, 'Verifică').click();
+      const row = (label: string) => page.locator('main label', { has: page.locator(`input[value=${label}]`) });
+      await page.locator('[data-answer]').waitFor();
+      await page.waitForTimeout(250);
+      expect([id, await hue(row(right)), await hue(page.locator('[data-answer]')), await hue(row(wrong)), await hue(button(page, 'Următoarea'))]).toEqual([id, 'verde', 'verde', 'roșu', color]);
+    }
+  });
+  it('pe prima pagină, „Continuă” are culoarea materiei care urmează', async () => {
+    const page = await open('/', { saved: answered(['bio-001', 'bio-002', 'bio-003', 'bio-004']) });
+    await see(page, 'Urmează Chimie organică');
+    expect(await hue(link(page, 'Continuă'))).toBe('portocaliu');
   });
 });
 

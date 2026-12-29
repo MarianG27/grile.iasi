@@ -15,8 +15,8 @@ const Why = ({ option, emphasis }: { option: Option; emphasis?: boolean }) => (
 );
 
 export const ExplanationPlaceholder = () => (
-  <div className="rounded-card border-[1.5px] border-dashed border-[#b9c9be] bg-soft p-6 font-medium text-muted max-lg:hidden">
-    <div className="mb-3.5 *:bg-paper"><Circle tone="icon" size="size-10 text-[1.25rem]"><Bulb /></Circle></div>
+  <div className="rounded-card border-[1.5px] border-dashed border-subject/40 bg-subject-soft/70 p-6 font-medium text-muted max-lg:hidden">
+    <div className="mb-3.5"><Circle tone="icon" size="size-10 text-[1.25rem]"><Bulb /></Circle></div>
     Explicația apare aici după ce verifici răspunsul.
   </div>
 );

@@ -5,7 +5,7 @@ import { RichText } from '../rich-text';
 
 type State = 'idle' | 'chosen' | 'correct' | 'wrong' | 'other';
 const looks: Record<State, { row: string; circle: Tone }> = {
-  idle: { row: 'border-line hover:border-brand-ink', circle: 'idle' },
+  idle: { row: 'border-line hover:border-subject-ink', circle: 'idle' },
   chosen: { row: 'border-choice-line bg-choice', circle: 'picked' },
   correct: { row: 'border-strong bg-strong text-paper', circle: 'right' },
   wrong: { row: 'border-wrong-line bg-wrong-soft', circle: 'wrong' },

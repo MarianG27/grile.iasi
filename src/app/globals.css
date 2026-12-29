@@ -19,6 +19,14 @@
   --color-strong-hover: #084620;
   --color-on-strong: #e4f1e8;
 
+  /* Culoarea materiei: iconița, numele, filtrul și butonul ei. În afara unei materii rămâne verdele site-ului. */
+  --color-subject: var(--color-brand);
+  --color-subject-ink: var(--color-brand-ink);
+  --color-subject-soft: #e7f3ea;
+  --color-subject-fill: var(--color-strong);
+  --color-subject-hover: var(--color-strong-hover);
+  --color-on-subject: var(--color-paper);
+
   /* Galben: alegerea ta. Roșu: greșit. Verde închis: corect. */
   --color-choice: #ffe58a;
   --color-choice-line: #e2bd3a;
@@ -56,6 +64,23 @@
   --animate-pop: pop 0.36s var(--ease-out) backwards;
   @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
   @keyframes pop { from { opacity: 0; transform: scale(0.9); } }
+}
+
+/* Fiecare materie are culoarea ei, prin data-subject. O materie nouă este verde până își primește culoarea aici.
+   Pe portocaliu scrisul este închis la culoare: alb nu s-ar citi bine. */
+@layer base {
+  [data-subject] {
+    --color-subject: var(--color-brand); --color-subject-ink: var(--color-brand-ink); --color-subject-soft: #e7f3ea;
+    --color-subject-fill: var(--color-strong); --color-subject-hover: var(--color-strong-hover); --color-on-subject: var(--color-paper);
+  }
+  [data-subject='chimie-organica'] {
+    --color-subject: #d97757; --color-subject-ink: #a6552a; --color-subject-soft: #fcefe3;
+    --color-subject-fill: #d97757; --color-subject-hover: #cf6a49; --color-on-subject: var(--color-ink);
+  }
+  [data-subject='fizica'] {
+    --color-subject: #1a6fd0; --color-subject-ink: #1763bd; --color-subject-soft: #e4eefc;
+    --color-subject-fill: #1862bf; --color-subject-hover: #124c96; --color-on-subject: var(--color-paper);
+  }
 }
 
 @layer base {

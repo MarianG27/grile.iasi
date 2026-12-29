@@ -4,18 +4,18 @@ import type { Filter, Subject } from '@/lib/model';
 import { SubjectIcon } from './icons';
 import { PillRow } from './pill-row';
 
-const pill = 'press flex shrink-0 items-center gap-2 rounded-full border-[1.5px] border-line bg-paper font-semibold whitespace-nowrap hover:border-brand-ink';
+const pill = 'press flex shrink-0 items-center gap-2 rounded-full border-[1.5px] border-line bg-paper font-semibold whitespace-nowrap hover:border-subject-ink';
 
 /** Filtrele sunt linkuri: merg și cu Înapoi, și deschise în altă filă. */
 export function Filters({ subjects, filter }: { subjects: Subject[]; filter: Filter }) {
   const subject = subjects.find((s) => s.slug === filter.subject);
-  const main = `${pill} h-9.5 px-4 text-[0.875rem] aria-[current=true]:border-strong aria-[current=true]:bg-strong aria-[current=true]:text-paper aria-[current=true]:[&_svg]:text-paper pointer-coarse:h-11`;
-  const minor = `${pill} h-8 px-3.25 text-small text-muted aria-[current=true]:border-brand-ink aria-[current=true]:bg-soft aria-[current=true]:text-brand-ink pointer-coarse:h-10`;
+  const main = `${pill} h-9.5 px-4 text-[0.875rem] aria-[current=true]:border-subject-fill aria-[current=true]:bg-subject-fill aria-[current=true]:text-on-subject aria-[current=true]:[&_svg]:text-on-subject pointer-coarse:h-11`;
+  const minor = `${pill} h-8 px-3.25 text-small text-muted aria-[current=true]:border-subject-ink aria-[current=true]:bg-subject-soft aria-[current=true]:text-subject-ink pointer-coarse:h-10`;
   return (
     <div className="grid gap-2.5">
       <PillRow label="Materia" current={filter.subject}>
-        <li><Link href={listHref(ALL)} aria-current={!subject || undefined} className={main}>Toate</Link></li>
-        {subjects.map((s) => <li key={s.slug}><Link href={listHref({ subject: s.slug, chapter: null })} aria-current={s === subject || undefined} className={main}><SubjectIcon slug={s.slug} className="text-[1.0625rem] text-brand" />{s.name}</Link></li>)}
+        <li data-subject=""><Link href={listHref(ALL)} aria-current={!subject || undefined} className={main}>Toate</Link></li>
+        {subjects.map((s) => <li key={s.slug} data-subject={s.slug}><Link href={listHref({ subject: s.slug, chapter: null })} aria-current={s === subject || undefined} className={main}><SubjectIcon slug={s.slug} className="text-[1.0625rem] text-subject" />{s.name}</Link></li>)}
       </PillRow>
       {subject && (
         <PillRow label="Capitolul" current={filter.chapter}>

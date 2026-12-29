@@ -24,7 +24,7 @@ export default async function ListPage({ params }: Props) {
   const { items, start, total, pages } = getPage(filter, page);
   const amount = total > SET_LIMIT ? `primele ${SET_LIMIT}` : total === 1 ? 'grila' : `cele ${questionCount(total)}`;
   return (
-    <div className="grid gap-4 pt-1.5">
+    <div data-subject={filter.subject ?? ''} className="grid gap-4 pt-1.5">
       <div className="flex items-center justify-between gap-x-6">
         <div><h1 className="text-title font-bold">{chapter?.name ?? subject?.name ?? 'Toate grilele'}</h1><p className="sr-only">{questionCount(total)}</p></div>
         <LinkButton href={solveHref(filter)}><span>Rezolvă<span className="max-sm:sr-only"> {amount}</span></span></LinkButton>
@@ -32,10 +32,10 @@ export default async function ListPage({ params }: Props) {
       <Filters subjects={getSubjects()} filter={filter} />
       <ol className="grid gap-2" start={start + 1}>
         {items.map((q, i) => (
-          <li key={q.id}>
+          <li key={q.id} data-subject={q.subject.slug}>
             {/* Rândurile duc la același set. Încărcat în avans pentru fiecare, ar consuma degeaba datele de pe telefon. */}
             <Link href={solveHref(filter, start + i, q.id)} prefetch={false} className={rowStyle}>
-              <RowContent mark={<QuestionMark id={q.id} number={start + i + 1} />} stem={q.stem} note={chapter ? null : subject ? q.chapter.name : `${q.subject.name}, ${q.chapter.name.toLowerCase()}`} />
+              <RowContent mark={<QuestionMark id={q.id} number={start + i + 1} />} stem={q.stem} subject={subject ? null : q.subject.name} note={chapter ? null : subject ? q.chapter.name : q.chapter.name.toLowerCase()} />
             </Link>
           </li>
         ))}

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
+import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, inject } from 'vitest';
 import { plainText } from '@/components/rich-text';
 import { getSet } from '@/lib/content';
@@ -55,5 +55,16 @@ export const link = (page: Page, name: string) => page.getByRole('link', { name,
 export const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
 export const pick = (page: Page, label: Label) => page.locator(`main input[value=${label}]`).check({ force: true });
 export const pathOf = (page: Page) => page.url().slice(inject('baseUrl').length);
+/** Nuanța unei culori de pe ecran: verde, portocaliu, albastru, roșu sau galben. */
+export const hue = (at: Locator, property: 'color' | 'backgroundColor' = 'backgroundColor') => at.evaluate((e, p) => {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  canvas.fillStyle = getComputedStyle(e)[p];
+  canvas.fillRect(0, 0, 1, 1);
+  const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
+  const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+  if (max - min < 8) return 'neutru';
+  const h = (60 * (max === r ? (g - b) / (max - min) : max === g ? 2 + (b - r) / (max - min) : 4 + (r - g) / (max - min)) + 360) % 360;
+  return h < 12 || h > 345 ? 'roșu' : h < 40 ? 'portocaliu' : h < 65 ? 'galben' : h < 175 ? 'verde' : h > 205 && h < 230 ? 'albastru' : `altă nuanță, ${Math.round(h)}`;
+}, property);
 export const see = (page: Page, text: string | RegExp) => page.getByText(text).locator('visible=true').first().waitFor();
 export type { Page };

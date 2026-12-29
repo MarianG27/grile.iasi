@@ -22,7 +22,7 @@ export function ChapterMarks({ ids }: { ids: string[] }) {
 export function QuestionMark({ id, number }: { id: string; number: number }) {
   const answer = useProgress().answers[id];
   return (
-    <Circle tone={!answer ? 'idle' : answer.correct ? 'correct' : 'wrong'} size="size-8.5 text-small">
+    <Circle tone={!answer ? 'open' : answer.correct ? 'correct' : 'wrong'} size="size-8.5 text-small">
       {!answer ? <><span className="sr-only">Nerezolvată, grila </span>{number}</> : answer.correct ? <><Check strokeWidth={3} className="text-[1.0625rem]" /><span className="sr-only">Rezolvată corect</span></> : <><Cross strokeWidth={3} className="text-[1.0625rem]" /><span className="sr-only">Răspuns greșit</span></>}
     </Circle>
   );

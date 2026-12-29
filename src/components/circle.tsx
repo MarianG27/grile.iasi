@@ -2,12 +2,15 @@ import type { ReactNode } from 'react';
 
 const tones = {
   idle: 'bg-soft text-muted',
+  /** O grilă nerezolvată, în culoarea materiei ei. */
+  open: 'bg-subject-soft text-subject-ink',
   choice: 'bg-choice text-ink ring-[1.5px] ring-choice-line',
   picked: 'bg-paper text-ink',
   correct: 'bg-brand text-paper',
   right: 'bg-paper text-strong',
   wrong: 'bg-wrong text-paper',
-  icon: 'bg-soft text-brand',
+  subject: 'bg-subject text-paper',
+  icon: 'bg-paper text-subject',
 };
 export type Tone = keyof typeof tones;
 

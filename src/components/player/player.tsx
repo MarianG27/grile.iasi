@@ -8,7 +8,7 @@ import { askFor, listHref, solveHref } from '@/lib/links';
 import { LABELS, type Filter, type Label } from '@/lib/model';
 import { forgetAnswers, rememberPlace, saveAnswer, useProgress, useReady, type Resume } from '@/lib/progress';
 import { Button } from '../button';
-import { ChevronLeft, ChevronRight } from '../icons';
+import { ChevronLeft, ChevronRight, SubjectIcon } from '../icons';
 import { plainText, RichText } from '../rich-text';
 import { Explanation, ExplanationPlaceholder } from './explanation';
 import { Options } from './options';
@@ -128,15 +128,15 @@ function PlayerView({ set, filter, next, asked }: Props & { asked: string | null
   const following = <Button kind="round" aria-label="Grila următoare" disabled={index >= questions.length - 1} onClick={() => go(index + 1)}><ChevronRight className="text-[1.125rem]" /></Button>;
 
   return (
-    <div ref={root} onMouseDown={keepFocus} onPointerDown={() => setKeys(false)} data-keys={keys ? '' : undefined} data-await={ready ? undefined : ''}>
+    <div ref={root} data-subject={question?.subject.slug} onMouseDown={keepFocus} onPointerDown={() => setKeys(false)} data-keys={keys ? '' : undefined} data-await={ready ? undefined : ''}>
       {!question ? <Result questions={questions} answers={answers} next={next} heading={heading} onOpen={go} onRestart={restart} /> : (
         <>
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3.5 lg:pb-4">
             <p className="flex min-w-0 flex-wrap items-center gap-x-2.5">
-              <span><Link href={listHref({ subject: question.subject.slug, chapter: null })} className="rounded-sm font-[650] underline-offset-4 hover:underline pointer-coarse:py-2.5">{question.subject.name}</Link><span className="text-[0.875rem] text-muted"> / {question.chapter.name}</span></span>
+              <span><Link href={listHref({ subject: question.subject.slug, chapter: null })} className="rounded-sm font-[650] text-subject-ink underline-offset-4 hover:underline pointer-coarse:py-2.5"><SubjectIcon slug={question.subject.slug} className="mr-1.5 inline-block align-[-0.15em] text-[1.125rem] text-subject" />{question.subject.name}</Link><span className="text-[0.875rem] text-muted"> / {question.chapter.name}</span></span>
               {question.demo && <span className="rounded-full bg-soft px-2.5 py-0.5 text-[0.75rem] font-semibold text-muted">Demonstrativă</span>}
             </p>
-            <Steps ids={questions.map((q) => q.id)} answers={answers} index={index} offset={offset} total={total} onSelect={go} />
+            <Steps questions={questions} answers={answers} index={index} offset={offset} total={total} onSelect={go} />
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_352px]">
             <section aria-label={`Grila ${offset + index + 1}`} className="lg:card lg:px-7 lg:pt-6.5 lg:pb-6">

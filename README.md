@@ -32,7 +32,7 @@ Grilele stau în `content/`, câte un fișier pentru fiecare materie. Adaugi o g
 - Fiecare variantă greșită are `deCe`. Cea corectă nu, pentru că are `explicatie`.
 - Indicii se scriu `H~2~O`, iar exponenții `Cu^2+^`.
 - Grilele demonstrative au în plus `"demonstrativa": true`.
-- Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`.
+- Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`. Culoarea ei se alege în `src/app/globals.css`, iar iconița în `src/components/icons.tsx`.
 
 Site-ul se actualizează singur: când modificarea ajunge pe GitHub, grilele sunt verificate, iar versiunea nouă apare în câteva minute. Dacă o grilă este scrisă greșit, rămâne versiunea dinainte, iar în pagina **Actions** scrie care este problema.
 
