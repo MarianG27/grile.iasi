@@ -1,0 +1,187 @@
+import { describe, expect, inject, it } from 'vitest';
+import { answered, button, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, withBrowser, type Page } from './helpers';
+
+withBrowser();
+const card = (page: Page) => page.getByRole('region', { name: 'Continuă' });
+const rows = (page: Page) => page.locator('main ol > li');
+
+describe('prima pagină', () => {
+  it('un elev nou începe cu prima grilă', async () => {
+    const page = await open('/');
+    expect((await title(page)).replace(/\s+/g, ' ')).toBe('Grile pentru admiterea la Medicină, UMF Iași.');
+    expect(await page.locator('main section h2 a').allInnerTexts()).toEqual(['Biologie', 'Chimie organică', 'Fizică']);
+    expect(await page.locator('main section li a').count()).toBe(9);
+    expect(await card(page).innerText()).toContain('Prima grilă');
+    await link(page, 'Începe').click();
+    await page.getByRole('heading', { level: 1, name: QUESTIONS[0].stem }).waitFor();
+  });
+  it('un elev care revine continuă de unde a rămas', async () => {
+    const page = await open('/rezolva?materie=biologie&grila=bio-001');
+    await pick(page, 'B');
+    await button(page, 'Verifică').click();
+    await link(page, 'Acasă').click();
+    await see(page, 'Ai rămas la Biologie, grila 2');
+    expect(await card(page).innerText()).toMatch(/1\/10\s*rezolvate/);
+    await page.reload();
+    await ready(page);
+    await link(page, 'Continuă').click();
+    await page.getByRole('heading', { level: 1, name: QUESTIONS[1].stem }).waitFor();
+    expect(pathOf(page)).toBe('/rezolva?materie=biologie&grila=bio-002');
+  });
+  it('arată progresul fiecărui capitol', async () => {
+    const page = await open('/', { saved: answered(['bio-001', 'bio-002', 'bio-003'], ['bio-002']) });
+    expect(await link(page, 'Sistemul cardiovascular Rezolvate: 2 din 2. Corecte: 1.').count()).toBe(1);
+    expect(await link(page, 'Sistemul urinar Nerezolvat.').count()).toBe(1);
+    await see(page, 'Urmează Biologie');
+    await link(page, 'Continuă').click();
+    await page.waitForURL(/sistemul-urinar/);
+  });
+  it('după ce ai răspuns la toate, propune greșelile sau un nou început', async () => {
+    const all = QUESTIONS.map((q) => q.id);
+    const page = await open('/', { saved: answered(all, ['chi-002']) });
+    await see(page, '9 corecte, 1 greșită');
+    await button(page, 'Reia greșeala').click();
+    await page.getByRole('heading', { level: 1, name: /etanol/ }).waitFor();
+    expect(Object.keys((await saved(page)).answers)).toHaveLength(9);
+
+    const done = await open('/', { saved: answered(all) });
+    await see(done, 'Toate sunt corecte.');
+    await button(done, 'Ia-le de la capăt').click();
+    await done.getByRole('heading', { level: 1, name: QUESTIONS[0].stem }).waitFor();
+    expect((await saved(done)).answers).toEqual({});
+  });
+  it('un capitol deschide direct grilele lui, iar materia deschide lista', async () => {
+    const page = await open('/');
+    await page.getByRole('link', { name: /^Termodinamică/ }).click();
+    await page.getByRole('heading', { level: 1, name: /gaz ideal/ }).waitFor();
+    expect(pathOf(page)).toBe('/rezolva?materie=fizica&capitol=termodinamica');
+    await link(page, 'Fizică').click();
+    await page.getByRole('heading', { level: 1, name: 'Fizică' }).waitFor();
+    expect(await rows(page).count()).toBe(3);
+  });
+});
+
+describe('lista de grile', () => {
+  it('se filtrează după materie și capitol, iar adresa ține minte filtrul', async () => {
+    const page = await open('/grile');
+    expect(await rows(page).count()).toBe(10);
+    const materia = page.getByRole('navigation', { name: 'Materia' });
+    const capitolul = page.getByRole('navigation', { name: 'Capitolul' });
+    expect(await capitolul.count()).toBe(0);
+    await materia.getByRole('link', { name: 'Biologie' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Biologie' }).waitFor();
+    expect(await rows(page).count()).toBe(4);
+    expect(await capitolul.getByRole('link').allInnerTexts()).toEqual(['Toate capitolele', 'Sistemul cardiovascular', 'Sistemul nervos', 'Sistemul urinar']);
+    await capitolul.getByRole('link', { name: 'Sistemul cardiovascular' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Sistemul cardiovascular' }).waitFor();
+    expect(await rows(page).count()).toBe(2);
+    expect(pathOf(page)).toBe('/grile?materie=biologie&capitol=sistemul-cardiovascular');
+    expect(await page.locator('main [aria-current=true]').allInnerTexts()).toEqual(['Biologie', 'Sistemul cardiovascular']);
+    await page.goBack();
+    await page.getByRole('heading', { level: 1, name: 'Biologie' }).waitFor();
+    await capitolul.getByRole('link', { name: 'Sistemul nervos' }).click();
+    await link(page, 'Rezolvă grila').click();
+    await page.getByRole('heading', { level: 1, name: /depolarizare/ }).waitFor();
+  });
+  it('o grilă din listă se deschide în filtrul ei, iar starea se vede în listă', async () => {
+    const page = await open('/grile?materie=chimie-organica');
+    await rows(page).nth(1).getByRole('link').click();
+    await page.getByRole('heading', { level: 1, name: /etanol/ }).waitFor();
+    expect(pathOf(page)).toBe('/rezolva?materie=chimie-organica&grila=chi-002');
+    await pick(page, 'A');
+    await button(page, 'Verifică').click();
+    await page.goBack();
+    await page.getByRole('heading', { level: 1, name: 'Chimie organică' }).waitFor();
+    expect(await rows(page).nth(1).innerText()).toContain('Răspuns greșit');
+    expect(await rows(page).nth(0).innerText()).toMatch(/Nerezolvată, grila\s+1/);
+    await link(page, 'Rezolvă cele 3 grile').click();
+    await page.getByRole('heading', { level: 1, name: /izomerie/ }).waitFor();
+  });
+  it('pe telefon, filtrul ales este adus în vedere', async () => {
+    const page = await open('/grile?materie=fizica&capitol=curent-continuu', PHONE);
+    for (const pill of await page.locator('main [aria-current=true]').all()) {
+      const box = (await pill.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+  });
+});
+
+describe('situații neobișnuite', () => {
+  it('adrese greșite', async () => {
+    const page = await open('/nu-exista');
+    expect(await title(page)).toBe('Pagina nu există.');
+    expect((await page.request.get('/nu-exista')).status()).toBe(404);
+    await link(page, 'Înapoi la prima pagină').click();
+    await card(page).waitFor();
+    await page.goto('/grile?materie=astrologie&pagina=99');
+    expect(await rows(page).count()).toBe(10);
+    await page.goto('/rezolva?materie=fizica&grila=bio-001');
+    expect(await title(page)).toBe(QUESTIONS[7].stem);
+    await page.goto('/rezolva?materie=biologie&grila=%3Cscript%3E');
+    expect(await title(page)).toBe(QUESTIONS[0].stem);
+  });
+  it('progres stricat în browser', async () => {
+    const page = await open('/', { saved: '{"answers":{"bio-001":7},"resume":[' });
+    expect(await card(page).innerText()).toContain('Prima grilă');
+    await link(page, 'Începe').click();
+    await page.waitForURL(/rezolva/);
+    await pick(page, 'B');
+    await button(page, 'Verifică').click();
+    expect((await saved(page)).answers).toEqual({ 'bio-001': { chosen: 'B', correct: true } });
+  });
+  it('un browser care nu permite salvarea: grilele merg cât timp site-ul este deschis', async () => {
+    const page = await open('/');
+    await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocat'); } }); });
+    await page.goto('/rezolva?grila=bio-001');
+    await ready(page);
+    await pick(page, 'B');
+    await button(page, 'Verifică').click();
+    await page.getByRole('heading', { name: 'Corect.' }).waitFor();
+    await button(page, 'Următoarea').click();
+    expect(await title(page)).toBe(QUESTIONS[1].stem);
+    await link(page, 'Acasă').click();
+    expect(await card(page).innerText()).toMatch(/1\/10/);
+  });
+  it('două file deschise arată același progres', async () => {
+    const page = await open('/rezolva?grila=bio-001');
+    const other = await page.context().newPage();
+    await other.goto('/grile');
+    await ready(other);
+    await pick(page, 'B');
+    await button(page, 'Verifică').click();
+    await other.waitForFunction(() => document.querySelector('main ol > li')!.textContent!.includes('Rezolvată corect'));
+  });
+});
+
+describe('legături și protecții', () => {
+  it('toate linkurile din site duc undeva', async () => {
+    const page = await open('/');
+    const seen = new Set<string>();
+    const queue = ['/'];
+    while (queue.length) {
+      const at = queue.pop()!;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      const response = await page.request.get(at);
+      expect([at, response.status()]).toEqual([at, 200]);
+      for (const [, href] of (await response.text()).matchAll(/<a [^>]*href="(\/[^"#]*)"/g)) queue.push(href.replaceAll('&amp;', '&'));
+    }
+    expect(seen.size).toBeGreaterThan(30);
+  });
+  it('paginile au titluri proprii și antete de siguranță', async () => {
+    const page = await open('/');
+    const titles: string[] = [];
+    for (const at of ['/', '/grile', '/grile?materie=fizica', '/rezolva', '/rezolva?materie=biologie&capitol=sistemul-nervos', '/nu-exista']) { await page.goto(at); titles.push(await page.title()); }
+    expect(titles).toEqual(['Grile Iași: admiterea la Medicină, UMF Iași', 'Toate grilele · Grile Iași', 'Fizică · Grile Iași', 'Rezolvă: toate grilele · Grile Iași', 'Rezolvă: sistemul nervos · Grile Iași', 'Pagina nu există · Grile Iași']);
+    const { headers } = await fetch(inject('baseUrl'));
+    expect([headers.get('x-powered-by'), headers.get('x-content-type-options'), headers.get('x-frame-options')]).toEqual([null, 'nosniff', 'DENY']);
+  });
+  it('nu cere nimic de pe alte site-uri', async () => {
+    const page = await open('/nu-exista');
+    const outside: string[] = [];
+    page.on('request', (r) => { if (!r.url().startsWith(inject('baseUrl')) && !r.url().startsWith('data:')) outside.push(r.url()); });
+    for (const at of ['/', '/grile', '/rezolva']) { await page.goto(at); await page.waitForLoadState('networkidle'); }
+    expect(outside).toEqual([]);
+  });
+});

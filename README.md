@@ -1,51 +1,71 @@
-# grile.iasi
+# Grile Iași
 
-Site local de grile pentru admiterea la Medicină la Iași, cu asistent AI bazat pe Llama. Interfața este în limba română.
+Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa” Iași. Elevul alege materia sau capitolul, răspunde pe rând, verifică și află pe loc de ce.
 
-- Grile pe capitole, cu progres salvat în browser
-- Simulare de examen cu cronometru și notă estimată
-- Reluarea greșelilor, căutare fără diacritice, corectarea grilelor
-- Import de grile din text
-- Asistent AI care rulează pe calculatorul tău, prin [Ollama](https://ollama.com)
-
-Proiect independent, fără legătură oficială cu UMF „Grigore T. Popa” Iași.
+Proiect independent, fără legătură oficială cu universitatea. Cele zece grile incluse sunt demonstrative, scrise pentru acest site. Nu sunt subiecte de examen.
 
 ## Pornire
 
-Ai nevoie de [Node.js](https://nodejs.org) 20 sau mai nou. Nu există pachete de instalat.
+Descarci proiectul din butonul **Code**, cu **Download ZIP**, și îl dezarhivezi. Ai nevoie de [Node.js](https://nodejs.org) 22.18 sau mai nou.
+
+Pe Windows, dublu clic pe `Porneste site-ul.bat`. Prima pornire durează mai mult, pentru că descarcă pachetele. Altfel:
 
 ```
-node server.js
+npm ci
+node scripts/start.ts
 ```
 
-Deschide apoi http://localhost:3000. Pe Windows poți da dublu clic pe `Porneste site-ul.bat`.
+Site-ul se deschide la http://127.0.0.1:3000. Progresul se salvează în browserul fiecărui elev, fără cont.
 
-Pentru AI, instalează Ollama și descarcă modelul (circa 4,9 GB):
+## Cum adaugi grile
 
-```
-ollama pull llama3.1:8b
-```
+Grilele stau în `content/`, câte un fișier pentru fiecare materie. Adaugi o grilă în lista `grile` a capitolului ei:
 
-Site-ul merge și fără AI. Alt model se alege cu variabila `AI_MODEL`.
-
-## Grilele
-
-Repository-ul conține 66 de grile originale de chimie organică. Nu sunt subiecte de examen și nu au fost verificate de un profesor.
-
-Culegerile publicate nu sunt incluse, pentru că au drepturi de autor. Îți poți adăuga propriile grile din pagina „Importă”:
-
-```
-1. Care os este lung?
-A. femurul
-B. sternul
-C. rotula
-D. omoplatul
-E. calcaneul
-Răspuns: A
+```json
+{
+  "id": "bio-005",
+  "enunt": "Nefronul este unitatea structurală și funcțională a:",
+  "variante": [
+    { "text": "rinichiului" },
+    { "text": "ficatului", "deCe": "Unitatea ficatului este lobulul hepatic." },
+    { "text": "plămânului", "deCe": "Schimbul de gaze are loc în alveole." },
+    { "text": "splinei", "deCe": "Splina este formată din pulpă roșie și pulpă albă." },
+    { "text": "pancreasului", "deCe": "Pancreasul are acini și insule Langerhans." }
+  ],
+  "corect": "A",
+  "explicatie": "Fiecare rinichi are aproximativ un milion de nefroni, care filtrează sângele și formează urina."
+}
 ```
 
-Grilele importate se salvează în `date/` și sunt ignorate de Git. Simularea completă cere cel puțin 72 de grile dintr-un set cu `"materie": "Biologie"`, în același format JSON ca `date/chimie-organica.json`.
+- `id` este unic și nu se schimbă, pentru că progresul elevilor este legat de el.
+- Fiecare variantă greșită are `deCe`. Cea corectă nu, pentru că are `explicatie`.
+- Indicii se scriu `H~2~O`, iar exponenții `Cu^2+^`.
+- Grilele demonstrative au în plus `"demonstrativa": true`.
+- Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`.
 
-## Atenție
+Apoi rulezi `npm test`. Dacă o grilă este scrisă greșit, testul spune care este.
 
-Asistentul AI poate greși. Verifică informațiile în manual.
+Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culegerile din librării au drepturi de autor.
+
+## Structura
+
+| Folder | Ce conține |
+| --- | --- |
+| `content/` | grilele, separate de aspectul site-ului |
+| `src/lib/` | citirea grilelor, filtrele, progresul |
+| `src/app/` | paginile: acasă, listă, rezolvare |
+| `src/components/` | elementele vizuale; `player/` este modul de rezolvare |
+| `tests/` | verificările pentru grile și pentru site |
+
+Culorile, literele și animațiile se schimbă dintr-un singur loc, `src/app/globals.css`. Când grilele vor veni dintr-o bază de date, se schimbă doar `src/lib/content.ts`.
+
+## Comenzi
+
+| Comandă | Ce face |
+| --- | --- |
+| `npm run dev` | pornește site-ul pentru lucru, cu modificările vizibile imediat |
+| `npm test` | verifică grilele și regulile site-ului, sub o secundă |
+| `npm run test:site` | construiește site-ul și îl verifică în Microsoft Edge, pe telefon, tabletă și calculator |
+| `npm run typecheck`, `npm run lint` | verifică codul |
+
+Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`.

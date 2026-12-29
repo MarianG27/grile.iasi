@@ -1,0 +1,51 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { LinkButton } from '@/components/button';
+import { Filters } from '@/components/filters';
+import { QuestionMark } from '@/components/marks';
+import { RowContent, rowStyle } from '@/components/question-row';
+import { describe, getPage, getSubjects, parseFilter, parsePage, SET_LIMIT } from '@/lib/content';
+import { listHref, solveHref } from '@/lib/links';
+import { questionCount } from '@/lib/model';
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { subject, chapter } = describe(parseFilter(await searchParams));
+  return { title: chapter?.name ?? subject?.name ?? 'Toate grilele' };
+}
+
+export default async function ListPage({ searchParams }: Props) {
+  const params = await searchParams;
+  const filter = parseFilter(params);
+  const { subject, chapter } = describe(filter);
+  const { items, start, total, page, pages } = getPage(filter, parsePage(params));
+  const amount = total > SET_LIMIT ? `primele ${SET_LIMIT}` : total === 1 ? 'grila' : `cele ${questionCount(total)}`;
+  return (
+    <div className="grid gap-4 pt-1.5">
+      <div className="flex items-center justify-between gap-x-6">
+        <div><h1 className="text-title font-bold">{chapter?.name ?? subject?.name ?? 'Toate grilele'}</h1><p className="sr-only">{questionCount(total)}</p></div>
+        <LinkButton href={solveHref(filter)}><span>Rezolvă<span className="max-sm:sr-only"> {amount}</span></span></LinkButton>
+      </div>
+      <Filters subjects={getSubjects()} filter={filter} />
+      <ol className="grid gap-2" start={start + 1}>
+        {items.map((q, i) => (
+          <li key={q.id}>
+            <Link href={solveHref(filter, q.id)} className={rowStyle}>
+              <RowContent mark={<QuestionMark id={q.id} number={start + i + 1} />} stem={q.stem} note={chapter ? null : subject ? q.chapter.name : `${q.subject.name}, ${q.chapter.name.toLowerCase()}`} />
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {pages > 1 && (
+        <nav aria-label="Pagini" className="flex flex-wrap items-center justify-between gap-x-4 text-small text-muted">
+          <span className="tabular">{start + 1}–{start + items.length} din {questionCount(total)}</span>
+          <span className="flex gap-5">
+            {page > 1 && <LinkButton kind="text" href={listHref(filter, page - 1)}>Pagina anterioară</LinkButton>}
+            {page < pages && <LinkButton kind="text" href={listHref(filter, page + 1)}>Pagina următoare</LinkButton>}
+          </span>
+        </nav>
+      )}
+    </div>
+  );
+}

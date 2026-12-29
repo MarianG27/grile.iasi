@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { parseRich, plainText, shorten, typeset } from '@/components/rich-text';
+import { getNext, getPage, getSet, getSubjects, groupSubjects, PAGE_SIZE, parseFilter, parseId, parsePage, SET_LIMIT } from '@/lib/content';
+import { ALL, listHref, solveHref } from '@/lib/links';
+import { count, fraction, LABELS, questionCount, redoLabel, resultText, stepWindow, type Question } from '@/lib/model';
+import { parseProgress, scoreOf } from '@/lib/progress';
+
+/** Două mii de grile inventate de test, în 40 de capitole. Nu ajung niciodată pe site. */
+const many: Question[] = Array.from({ length: 2000 }, (_, i) => ({
+  id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, explanation: '', demo: false, correct: LABELS[i % 5],
+  options: LABELS.map((label) => ({ label, text: label, why: null })),
+  subject: { slug: `m${i % 3}`, name: `Materia ${i % 3}` }, chapter: { slug: `c${i % 40}`, name: `Capitolul ${i % 40}` },
+}));
+
+describe('textele', () => {
+  it('scrie corect indicii și exponenții', () => {
+    expect(parseRich('CO~2~ și Cu^2+^')).toEqual([{ kind: 'text', text: 'CO' }, { kind: 'sub', text: '2' }, { kind: 'text', text: ' și Cu' }, { kind: 'sup', text: '2+' }]);
+    expect(plainText('H~2~O')).toBe('H2O');
+    expect(parseRich('fără semne')).toEqual([{ kind: 'text', text: 'fără semne' }]);
+  });
+  it('scurtează un enunț lung la un cuvânt întreg, fără să strice formulele', () => {
+    expect(shorten('scurt')).toBe('scurt');
+    expect(shorten('Se dau, în ordine: H~2~O și CO~2~', 28)).toBe('Se dau, în ordine: H~2~O și…');
+    expect(shorten('Se dau, în ordine: H~2~O', 21)).toBe('Se dau, în ordine…');
+    expect(shorten('a '.repeat(200)).length).toBeLessThanOrEqual(141);
+  });
+  it('ține numărul lângă unitatea de măsură', () => {
+    expect(typeset('9,2 g de etanol, 12 V, 30 cm')).toBe('9,2\u00a0g de etanol, 12\u00a0V, 30\u00a0cm');
+    expect(typeset('5 grame și 3 kilometri')).toBe('5 grame și 3 kilometri');
+  });
+  it('folosește pluralul din română', () => {
+    expect([0, 1, 2, 19, 20, 21, 100, 101, 119, 120, 2000].map(questionCount)).toEqual(['0 grile', '1 grilă', '2 grile', '19 grile', '20 de grile', '21 de grile', '100 de grile', '101 grile', '119 grile', '120 de grile', '2.000 de grile']);
+    expect(count(1, 'capitol', 'capitole')).toBe('1 capitol');
+    expect([fraction(8, 10), fraction(99, 99), fraction(24, 100), fraction(1234, 2000)]).toEqual(['8/10', '99/99', '24', '1.234']);
+  });
+  it('spune rezultatul cu acordul potrivit', () => {
+    expect(resultText({ solved: 10, correct: 8, wrong: 2 }, 10)).toEqual({ title: 'Ai terminat setul.', text: '8 corecte, 2 greșite. Greșelile merită reluate cât timp le ții minte.' });
+    expect(resultText({ solved: 2, correct: 1, wrong: 1 }, 2).text).toBe('1 corectă, 1 greșită. Greșeala merită reluată cât timp o ții minte.');
+    expect(resultText({ solved: 1, correct: 1, wrong: 0 }, 1)).toEqual({ title: 'Răspuns corect.', text: 'Ai rezolvat singura grilă de aici.' });
+    expect(resultText({ solved: 20, correct: 20, wrong: 0 }, 20)).toEqual({ title: 'Toate corecte.', text: 'Ai răspuns bine la toate cele 20 de grile.' });
+    expect(resultText({ solved: 3, correct: 1, wrong: 2 }, 4)).toEqual({ title: 'Mai ai 1 grilă.', text: 'Până acum: 1 corectă, 2 greșite.' });
+    expect(resultText({ solved: 0, correct: 0, wrong: 0 }, 4).text).toBe('Nu ai răspuns încă la nicio grilă.');
+    expect([1, 2].map(redoLabel)).toEqual(['Reia greșeala', 'Reia greșelile']);
+  });
+});
+
+describe('adresele', () => {
+  it('se scriu și se citesc la fel', () => {
+    const filter = { subject: 'biologie', chapter: 'sistemul-nervos' };
+    const read = (href: string) => Object.fromEntries(new URL(href, 'http://x').searchParams);
+    expect(solveHref(filter, 'bio-003')).toBe('/rezolva?materie=biologie&capitol=sistemul-nervos&grila=bio-003');
+    expect(parseFilter(read(solveHref(filter, 'bio-003')))).toEqual(filter);
+    expect(parseId(read(solveHref(filter, 'bio-003')))).toBe('bio-003');
+    expect([listHref(ALL), listHref(ALL, 1), listHref(ALL, 3), solveHref(ALL)]).toEqual(['/grile', '/grile', '/grile?pagina=3', '/rezolva']);
+  });
+  it('o adresă greșită înseamnă toate grilele, prima pagină', () => {
+    expect(parseFilter({ materie: 'astrologie', capitol: 'x' })).toEqual(ALL);
+    expect(parseFilter({ materie: 'fizica', capitol: 'sistemul-nervos' })).toEqual({ subject: 'fizica', chapter: null });
+    expect(parseFilter({ capitol: 'sistemul-nervos' })).toEqual(ALL);
+    expect(parseFilter({ materie: ['biologie', 'fizica'] })).toEqual({ subject: 'biologie', chapter: null });
+    expect(['0', '-2', '1.5', 'abc', '', undefined, '4'].map((pagina) => parsePage({ pagina }))).toEqual([1, 1, 1, 1, 1, 1, 4]);
+  });
+});
+
+describe('cu mii de grile', () => {
+  const filter = { subject: 'm1', chapter: null };
+  it('lista se împarte pe pagini, fără să piardă sau să repete grile', () => {
+    const pages = Array.from({ length: getPage(ALL, 1, many).pages }, (_, i) => getPage(ALL, i + 1, many));
+    expect(pages).toHaveLength(2000 / PAGE_SIZE);
+    expect(new Set(pages.flatMap((p) => p.items.map((q) => q.id))).size).toBe(2000);
+    expect(getPage(ALL, 9999, many).page).toBe(100);
+    expect(getPage({ subject: 'nimic', chapter: null }, 1, many)).toMatchObject({ items: [], total: 0, pages: 1 });
+  });
+  it('un set are cel mult 100 de grile și continuă cu următoarele', () => {
+    const seen: string[] = [];
+    for (let id: string | null = null, i = 0; i < 100; i++) {
+      const set = getSet(filter, id, many);
+      expect(set.questions.length).toBeLessThanOrEqual(SET_LIMIT);
+      expect(set.offset).toBe(seen.length);
+      seen.push(...set.questions.map((q) => q.id));
+      if (!set.nextId) break;
+      expect(getNext(filter, set, groupSubjects(many))).toEqual({ href: solveHref(filter, set.nextId), label: 'Următoarele grile' });
+      id = set.nextId;
+    }
+    expect(seen).toEqual(many.filter((q) => q.subject.slug === 'm1').map((q) => q.id));
+  });
+  it('o grilă din mijloc deschide setul în care se află', () => {
+    const set = getSet(ALL, 'tst-1234', many);
+    expect([set.offset, set.total, set.questions.some((q) => q.id === 'tst-1234')]).toEqual([1200, 2000, true]);
+    expect(getSet(ALL, 'nu-exista', many).offset).toBe(0);
+  });
+  it('gruparea pe materii și capitole le numără pe toate', () => {
+    const subjects = groupSubjects(many);
+    expect(subjects.reduce((sum, s) => sum + s.total, 0)).toBe(2000);
+    expect(subjects.flatMap((s) => s.chapters.flatMap((c) => c.ids))).toHaveLength(2000);
+  });
+  it('pașii se arată câte zece', () => {
+    expect([[0, 10], [9, 10], [10, 100], [57, 100], [99, 100], [3, 4], [12, 13]].map(([i, n]) => Object.values(stepWindow(i, n)))).toEqual([[0, 10], [0, 10], [10, 20], [50, 60], [90, 100], [0, 4], [10, 13]]);
+  });
+});
+
+describe('ce urmează după un set', () => {
+  const after = (filter: Parameters<typeof getNext>[0]) => getNext(filter, getSet(filter, null));
+  it('duce la capitolul următor, iar la ultimul capitol, în listă', () => {
+    const [biologie] = getSubjects();
+    expect(after({ subject: biologie.slug, chapter: biologie.chapters[0].slug })).toEqual({ href: solveHref({ subject: biologie.slug, chapter: biologie.chapters[1].slug }), label: 'Capitolul următor' });
+    expect(after({ subject: biologie.slug, chapter: biologie.chapters.at(-1)!.slug }).href).toBe('/grile');
+    expect(after({ subject: biologie.slug, chapter: null }).href).toBe('/grile');
+    expect(after(ALL)).toEqual({ href: '/grile', label: 'Alege alte grile' });
+  });
+});
+
+describe('progresul salvat', () => {
+  const resume = { id: 'bio-004', href: '/rezolva?grila=bio-004', where: 'Ai rămas la Biologie, grila 4', stem: 'Glucoza' };
+  it('se citește înapoi', () => {
+    const saved = { answers: { 'bio-001': { chosen: 'B', correct: true } }, resume };
+    expect(parseProgress(JSON.stringify(saved))).toEqual(saved);
+  });
+  it('datele stricate înseamnă progres gol, nu o eroare', () => {
+    for (const text of [null, '', 'null', '5', '[]', '{', '{"answers":null}', '{"answers":{"x":null}}', '{"answers":{"x":{"chosen":1}}}', '{"resume":5}', '{"resume":{"id":1}}']) expect(parseProgress(text)).toEqual({ answers: {}, resume: null });
+  });
+  it('nu urmează un link salvat către alt site', () => {
+    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'https://alt-site.example' } })).resume).toBeNull();
+    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'javascript:alert(1)' } })).resume).toBeNull();
+  });
+  it('numără doar grilele cerute', () => {
+    expect(scoreOf(['a', 'b', 'c'], { a: { chosen: 'A', correct: true }, b: { chosen: 'A', correct: false }, z: { chosen: 'A', correct: true } })).toEqual({ solved: 2, correct: 1, wrong: 1 });
+  });
+});

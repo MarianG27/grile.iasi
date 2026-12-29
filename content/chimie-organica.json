@@ -1,0 +1,66 @@
+{
+  "materie": "Chimie organică",
+  "adresa": "chimie-organica",
+  "capitole": [
+    {
+      "nume": "Izomerie",
+      "adresa": "izomerie",
+      "grile": [
+        {
+          "id": "chi-001",
+          "demonstrativa": true,
+          "enunt": "Care dintre următoarele alchene prezintă izomerie geometrică?",
+          "variante": [
+            { "text": "1-butena", "deCe": "Carbonul 1 are doi atomi de hidrogen, deci doi substituenți identici." },
+            { "text": "2-butena" },
+            { "text": "2-metilpropena", "deCe": "Un carbon al dublei legături are doi atomi de hidrogen, iar celălalt are două grupe metil." },
+            { "text": "propena", "deCe": "Carbonul 1, aflat la dubla legătură, are doi atomi de hidrogen." },
+            { "text": "2-metil-2-butena", "deCe": "Carbonul 2 are două grupe metil identice." }
+          ],
+          "corect": "B",
+          "explicatie": "Pentru izomeria geometrică, fiecare carbon al dublei legături trebuie să aibă doi substituenți diferiți. În 2-butenă, ambii au câte un hidrogen și câte o grupă metil, așa că există forma cis și forma trans."
+        }
+      ]
+    },
+    {
+      "nume": "Alcooli și fenoli",
+      "adresa": "alcooli-si-fenoli",
+      "grile": [
+        {
+          "id": "chi-002",
+          "demonstrativa": true,
+          "enunt": "Ce volum de CO~2~, măsurat în condiții normale, rezultă la arderea completă a 9,2 g de etanol? (H = 1, C = 12, O = 16)",
+          "variante": [
+            { "text": "2,24 L", "deCe": "Corespunde la 0,1 mol, adică jumătate din numărul de moli de etanol." },
+            { "text": "4,48 L", "deCe": "Corespunde la 0,2 mol. Etanolul are doi atomi de carbon, deci un mol dă 2 mol de CO~2~, nu unul." },
+            { "text": "6,72 L", "deCe": "Corespunde la 0,3 mol, adică un raport de 1,5 la 1. Raportul corect este 2 la 1." },
+            { "text": "8,96 L" },
+            { "text": "13,44 L", "deCe": "Acesta este volumul de oxigen consumat: 0,6 mol." }
+          ],
+          "corect": "D",
+          "explicatie": "C~2~H~5~OH + 3 O~2~ → 2 CO~2~ + 3 H~2~O. Masa molară a etanolului este 46 g/mol, deci 9,2 g înseamnă 0,2 mol. Rezultă 0,4 mol de CO~2~, adică 0,4 · 22,4 = 8,96 L."
+        }
+      ]
+    },
+    {
+      "nume": "Aminoacizi și proteine",
+      "adresa": "aminoacizi-si-proteine",
+      "grile": [
+        {
+          "id": "chi-003",
+          "demonstrativa": true,
+          "enunt": "În proteine, legătura peptidică se formează între:",
+          "variante": [
+            { "text": "două grupe amino", "deCe": "Lipsește grupa carboxil, din care provine partea –CO– a legăturii." },
+            { "text": "două grupe carboxil", "deCe": "Așa s-ar forma o anhidridă, nu o legătură peptidică." },
+            { "text": "două grupe tiol, –SH", "deCe": "Așa se formează punțile disulfură, care stabilizează forma proteinei." },
+            { "text": "o grupă carboxil și o grupă amino" },
+            { "text": "o grupă hidroxil și o grupă carboxil", "deCe": "Acestea dau o legătură esterică, întâlnită în grăsimi." }
+          ],
+          "corect": "D",
+          "explicatie": "Grupa –COOH a unui aminoacid reacționează cu grupa –NH~2~ a altuia și se elimină o moleculă de apă. Rezultă legătura –CO–NH–, numită peptidică."
+        }
+      ]
+    }
+  ]
+}

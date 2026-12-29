@@ -1,0 +1,55 @@
+import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
+import { afterAll, beforeAll, expect, inject } from 'vitest';
+import { plainText } from '@/components/rich-text';
+import { getSet } from '@/lib/content';
+import { ALL } from '@/lib/links';
+import type { Label } from '@/lib/model';
+import type { Progress } from '@/lib/progress';
+import { STORAGE_KEY } from '@/lib/storage-key';
+
+/** Grilele de pe site, cu enunțul așa cum se vede pe ecran. */
+export const QUESTIONS = getSet(ALL, null).questions.map((q) => ({ ...q, stem: plainText(q.stem) }));
+export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+let browser: Browser;
+/** Erorile apărute în pagină în timpul testelor. La final trebuie să nu fie niciuna. */
+const errors: string[] = [];
+
+/** Folosește Edge-ul instalat, într-un profil gol, fără să deschidă ferestre. */
+export function withBrowser() {
+  beforeAll(async () => { browser = await chromium.launch({ channel: process.env.TEST_BROWSER ?? 'msedge' }); });
+  afterAll(async () => { await browser?.close(); expect(errors).toEqual([]); });
+}
+
+/** Deschide o pagină ca un elev nou sau, cu `saved`, ca unul care are deja progres. */
+export async function open(at = '/', { saved, ...options }: BrowserContextOptions & { saved?: Progress | string } = {}): Promise<Page> {
+  const context = await browser.newContext({ baseURL: inject('baseUrl'), viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
+  if (saved) await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
+  await page.goto(at);
+  await ready(page);
+  return page;
+}
+/** Așteaptă până când pagina răspunde la acțiuni. Un om nu este atât de rapid, un test da. */
+export const ready = (page: Page) => page.waitForFunction(() => {
+  const all = [...document.querySelectorAll('main a, main button, main input')];
+  return all.length > 0 && all.every((e) => Object.keys(e).some((k) => k.startsWith('__react'))) && !document.querySelector('[data-await]');
+});
+
+/** Răspunsuri salvate: la grilele din `wrong` greșit, la celelalte corect. */
+export const answered = (ids: string[], wrong: string[] = []): Progress => ({
+  resume: null,
+  answers: Object.fromEntries(QUESTIONS.filter((q) => ids.includes(q.id)).map((q) => [q.id, wrong.includes(q.id) ? { chosen: q.options.find((o) => o.label !== q.correct)!.label, correct: false } : { chosen: q.correct, correct: true }])),
+});
+export const saved = (page: Page): Promise<Progress> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{"answers":{},"resume":null}'), STORAGE_KEY);
+
+export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).locator('visible=true');
+export const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true');
+export const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
+export const pick = (page: Page, label: Label) => page.locator(`main input[value=${label}]`).check({ force: true });
+export const pathOf = (page: Page) => { const { pathname, search } = new URL(page.url()); return pathname + search; };
+export const see = (page: Page, text: string | RegExp) => page.getByText(text).locator('visible=true').first().waitFor();
+export type { Page };

@@ -1,0 +1,80 @@
+{
+  "materie": "Biologie",
+  "adresa": "biologie",
+  "capitole": [
+    {
+      "nume": "Sistemul cardiovascular",
+      "adresa": "sistemul-cardiovascular",
+      "grile": [
+        {
+          "id": "bio-001",
+          "demonstrativa": true,
+          "enunt": "Închiderea valvelor atrioventriculare la începutul sistolei ventriculare:",
+          "variante": [
+            { "text": "permite umplerea ventriculelor cu sânge din atrii", "deCe": "Umplerea are loc în diastolă, când aceste valve sunt deschise." },
+            { "text": "împiedică întoarcerea sângelui din ventricule în atrii" },
+            { "text": "produce al doilea zgomot al inimii", "deCe": "Închiderea lor dă primul zgomot. Al doilea apare când se închid valvele semilunare." },
+            { "text": "împiedică întoarcerea sângelui din artere în ventricule", "deCe": "Acesta este rolul valvelor semilunare, aortică și pulmonară." },
+            { "text": "are loc odată cu deschiderea valvei tricuspide", "deCe": "Tricuspida este ea însăși o valvă atrioventriculară, deci acum se închide." }
+          ],
+          "corect": "B",
+          "explicatie": "Când ventriculele se contractă, presiunea din ele o depășește pe cea din atrii și împinge valvele mitrală și tricuspidă în poziția închis. Sângele nu se mai poate întoarce în atrii."
+        },
+        {
+          "id": "bio-002",
+          "demonstrativa": true,
+          "enunt": "Care dintre următoarele vase transportă sânge bogat în oxigen?",
+          "variante": [
+            { "text": "trunchiul pulmonar", "deCe": "Duce sângele sărac în oxigen din ventriculul drept spre plămâni." },
+            { "text": "vena cavă superioară", "deCe": "Aduce în atriul drept sângele venos din partea superioară a corpului." },
+            { "text": "vena portă hepatică", "deCe": "Duce la ficat sângele venos de la tubul digestiv și splină, bogat în nutrienți, dar sărac în oxigen." },
+            { "text": "sinusul coronar", "deCe": "Strânge sângele venos din peretele inimii și îl varsă în atriul drept." },
+            { "text": "venele pulmonare" }
+          ],
+          "corect": "E",
+          "explicatie": "Venele pulmonare aduc sângele oxigenat din plămâni în atriul stâng. Numele vasului arată direcția față de inimă, nu cât oxigen conține: venele vin spre inimă, arterele pleacă de la ea."
+        }
+      ]
+    },
+    {
+      "nume": "Sistemul nervos",
+      "adresa": "sistemul-nervos",
+      "grile": [
+        {
+          "id": "bio-003",
+          "demonstrativa": true,
+          "enunt": "În potențialul de acțiune al unui neuron, faza de depolarizare este produsă de:",
+          "variante": [
+            { "text": "intrarea rapidă a ionilor de sodiu în celulă" },
+            { "text": "ieșirea rapidă a ionilor de potasiu din celulă", "deCe": "Ieșirea potasiului produce repolarizarea, adică faza următoare." },
+            { "text": "activitatea pompei de sodiu și potasiu", "deCe": "Pompa lucrează tot timpul și scoate sodiul din celulă. Păstrează diferența de concentrație, dar nu ea produce depolarizarea." },
+            { "text": "intrarea ionilor de clor în celulă", "deCe": "Intrarea clorului face interiorul mai negativ, deci inhibă neuronul." },
+            { "text": "închiderea canalelor de sodiu dependente de voltaj", "deCe": "Închiderea lor oprește intrarea sodiului, deci încheie depolarizarea." }
+          ],
+          "corect": "A",
+          "explicatie": "Când stimulul atinge pragul, se deschid canalele de sodiu dependente de voltaj. Sodiul, mai concentrat în afara celulei, intră rapid și face pozitivă fața internă a membranei."
+        }
+      ]
+    },
+    {
+      "nume": "Sistemul urinar",
+      "adresa": "sistemul-urinar",
+      "grile": [
+        {
+          "id": "bio-004",
+          "demonstrativa": true,
+          "enunt": "În mod normal, glucoza filtrată în glomerul este reabsorbită aproape complet în:",
+          "variante": [
+            { "text": "capsula Bowman", "deCe": "Capsula doar colectează filtratul glomerular, nu reabsoarbe glucoza." },
+            { "text": "tubul contort proximal" },
+            { "text": "ansa Henle", "deCe": "Ansa Henle reabsoarbe apă și săruri, ceea ce permite concentrarea urinei." },
+            { "text": "tubul contort distal", "deCe": "Aici se reglează mai ales ionii, sub acțiunea aldosteronului. Glucoza a fost deja recuperată." },
+            { "text": "tubul colector", "deCe": "Tubul colector reabsoarbe apă, sub controlul hormonului antidiuretic." }
+          ],
+          "corect": "B",
+          "explicatie": "Celulele tubului contort proximal au microvilozități și transportori care recuperează glucoza împreună cu sodiul. De aceea, urina unui om sănătos practic nu conține glucoză."
+        }
+      ]
+    }
+  ]
+}

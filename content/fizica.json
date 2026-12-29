@@ -1,0 +1,66 @@
+{
+  "materie": "Fizică",
+  "adresa": "fizica",
+  "capitole": [
+    {
+      "nume": "Optică geometrică",
+      "adresa": "optica-geometrica",
+      "grile": [
+        {
+          "id": "fiz-001",
+          "demonstrativa": true,
+          "enunt": "Un obiect este așezat la 30 cm de o lentilă subțire convergentă cu distanța focală de 10 cm. Imaginea este:",
+          "variante": [
+            { "text": "reală, răsturnată și de două ori mai mică" },
+            { "text": "reală, răsturnată și de două ori mai mare", "deCe": "Ar fi adevărat pentru un obiect aflat la 15 cm de lentilă." },
+            { "text": "virtuală, dreaptă și mai mare decât obiectul", "deCe": "Așa se vede un obiect aflat între focar și lentilă, la mai puțin de 10 cm. Este cazul lupei." },
+            { "text": "reală, dreaptă și de două ori mai mică", "deCe": "Imaginea reală a unui obiect real, formată de o singură lentilă, este întotdeauna răsturnată." },
+            { "text": "reală, răsturnată și egală cu obiectul", "deCe": "Se întâmplă doar când obiectul se află la dublul distanței focale, adică la 20 cm." }
+          ],
+          "corect": "A",
+          "explicatie": "Din 1/x~2~ − 1/x~1~ = 1/f, cu x~1~ = −30 cm, rezultă x~2~ = 15 cm, de partea cealaltă a lentilei, deci imaginea este reală. Mărirea liniară este x~2~/x~1~ = −1/2: răsturnată și de două ori mai mică."
+        }
+      ]
+    },
+    {
+      "nume": "Termodinamică",
+      "adresa": "termodinamica",
+      "grile": [
+        {
+          "id": "fiz-002",
+          "demonstrativa": true,
+          "enunt": "Un gaz ideal primește 500 J sub formă de căldură și se destinde la temperatură constantă. Lucrul mecanic efectuat de gaz este:",
+          "variante": [
+            { "text": "0 J", "deCe": "Ar fi adevărat la volum constant, când gazul nu se destinde." },
+            { "text": "200 J", "deCe": "Ar însemna că 300 J au rămas în gaz ca energie internă, deci temperatura ar fi crescut." },
+            { "text": "500 J" },
+            { "text": "700 J", "deCe": "Gazul ar fi folosit și 200 J din energia lui internă, deci s-ar fi răcit." },
+            { "text": "imposibil de aflat fără volumul gazului", "deCe": "Volumul nu este necesar: la temperatură constantă, energia internă a gazului ideal nu se schimbă." }
+          ],
+          "corect": "C",
+          "explicatie": "Energia internă a unui gaz ideal depinde doar de temperatură. La temperatură constantă, ΔU = 0. Din principiul I al termodinamicii, Q = ΔU + L, rezultă L = Q = 500 J."
+        }
+      ]
+    },
+    {
+      "nume": "Curent continuu",
+      "adresa": "curent-continuu",
+      "grile": [
+        {
+          "id": "fiz-003",
+          "demonstrativa": true,
+          "enunt": "Doi rezistori, de 6 Ω și 3 Ω, sunt legați în paralel la o sursă de 12 V cu rezistența internă neglijabilă. Intensitatea curentului prin sursă este:",
+          "variante": [
+            { "text": "1,33 A", "deCe": "Aceasta ar fi intensitatea dacă rezistorii ar fi legați în serie: 12 V / 9 Ω." },
+            { "text": "2 A", "deCe": "Acesta este doar curentul prin rezistorul de 6 Ω." },
+            { "text": "4 A", "deCe": "Acesta este doar curentul prin rezistorul de 3 Ω." },
+            { "text": "6 A" },
+            { "text": "24 A", "deCe": "Ai înmulțit tensiunea cu rezistența, în loc să o împarți." }
+          ],
+          "corect": "D",
+          "explicatie": "În paralel, rezistența echivalentă este (6 · 3) / (6 + 3) = 2 Ω. Din legea lui Ohm, I = 12 V / 2 Ω = 6 A. La același rezultat ajungi adunând curenții din ramuri: 2 A + 4 A."
+        }
+      ]
+    }
+  ]
+}

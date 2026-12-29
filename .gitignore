@@ -1,10 +1,15 @@
-# Culegeri cu drepturi de autor, scanări și date personale: rămân doar local
+# Rămân doar pe calculator
+arhiva/
 *.pdf
-date/*
-!date/chimie-organica.json
 
 # Local
-CITESTE.md
 .claude/
-node_modules/
+.env*
+!.env.example
 *.log
+
+# Generate automat
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
