@@ -1,9 +1,9 @@
 import Link from 'next/link';
+import logo from './logo.svg';
 
-/** Punctul de pe „i” este o bulă completată. */
 export const Logo = () => (
-  <Link href="/" className="press flex rounded-control text-[1.375rem] leading-none font-extrabold tracking-[-0.05em]">
-    <span className="sr-only">grile iași, prima pagină</span>
-    <span aria-hidden="true"><span className="text-brand">gr<span className="relative after:absolute after:top-[0.01em] after:left-1/2 after:-ml-[0.165em] after:size-[0.27em] after:rounded-full after:bg-[#f2c335]">ı</span>le</span> iași</span>
+  <Link href="/" className="press flex rounded-control">
+    {/* eslint-disable-next-line @next/next/no-img-element -- un desen vectorial nu are ce optimiza */}
+    <img src={logo.src} alt="grile iași, prima pagină" width={150} height={40} fetchPriority="high" className="h-10 w-auto" />
   </Link>
 );

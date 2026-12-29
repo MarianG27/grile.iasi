@@ -9,6 +9,8 @@ import './globals.css';
 export const metadata: Metadata = {
   title: { default: 'Grile Iași: admiterea la Medicină, UMF Iași', template: '%s · Grile Iași' },
   description: 'Grile de biologie, chimie organică și fizică pentru admiterea la Medicină la Iași. Răspunzi, verifici și afli pe loc de ce.',
+  // Numele scurt de sub iconiță, când site-ul este salvat pe ecranul unui iPhone.
+  appleWebApp: { title: 'Grile Iași' },
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
 

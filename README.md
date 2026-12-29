@@ -93,4 +93,4 @@ Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice
 | `npm run test:db` | verifică baza de date și funcția de pe server a administrării |
 | `npm run typecheck`, `npm run lint` | verifică codul |
 
-Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`. Pe site-ul deja publicat: `SITE_URL=https://mariang27.github.io/grile.iasi npx vitest run --project site`.
+Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`. Pe site-ul deja publicat se verifică un singur fișier odată, altfel GitHub refuză cererile o vreme: `SITE_URL=https://mariang27.github.io/grile.iasi npx vitest run --project site tests/site/solve.test.ts`.

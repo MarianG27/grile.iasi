@@ -218,6 +218,31 @@ describe('legături', () => {
     }
     expect(seen.size).toBeGreaterThan(30);
   });
+  it('logo-ul și iconițele se încarcă, iar logo-ul duce acasă', async () => {
+    const page = await open('/grile/');
+    const logo = page.getByRole('link', { name: 'grile iași, prima pagină' }), image = logo.getByRole('img');
+    expect(await image.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth > 0 && i.offsetHeight))).toBe(40);
+    const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((l) => (l as HTMLLinkElement).href));
+    expect(icons).toHaveLength(2);
+    for (const url of icons) expect([url, (await page.request.get(url)).status()]).toEqual([url, 200]);
+    await logo.click();
+    await page.waitForURL(to('/'));
+  });
+  it('salvat pe ecranul telefonului sau pe calculator, site-ul are iconița și numele lui', async () => {
+    const page = await open('/grile/fizica/');
+    const browser = await page.context().newCDPSession(page);
+    // Întrebăm chiar browserul: citește fișierul fără greșeli și acceptă site-ul ca scurtătură.
+    const { url, errors, data } = await browser.send('Page.getAppManifest');
+    expect(errors).toEqual([]);
+    // Ferestrele de test sunt private, iar din ele nu se poate salva nimic. Altă piedică nu trebuie să fie.
+    expect((await browser.send('Page.getInstallabilityErrors')).installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([]);
+    const manifest = JSON.parse(data!) as { short_name: string; start_url: string; icons: { src: string; sizes: string; purpose?: string }[] };
+    expect([manifest.short_name, new URL(manifest.start_url, url).href]).toEqual(['Grile Iași', to('/')]);
+    expect(manifest.icons.map((i) => [i.sizes, i.purpose])).toEqual([['192x192', undefined], ['512x512', undefined], ['512x512', 'maskable']]);
+    for (const icon of manifest.icons) expect(await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return `${i.naturalWidth}x${i.naturalHeight}`; }, new URL(icon.src, url).href)).toBe(icon.sizes);
+    // iPhone: iconița lui și numele scurt.
+    expect(await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')).toBe('Grile Iași');
+  });
   it('paginile au titluri proprii', async () => {
     const page = await open('/');
     const titles: string[] = [];
