@@ -66,6 +66,18 @@ describe('aprobarea', () => {
   });
 });
 
+describe('o carte doar pentru mine', () => {
+  it('grilele ei se aprobă fără explicație, dar tot cu răspuns și capitol; dacă devine publicabilă, se întorc la verificat', async () => {
+    const own = await addDocument('privat'), bare = await addQuestion(own, { explanation: '', why: {} }), whole = await addQuestion(own), open = await addQuestion(own, { explanation: '', why: {}, chapter: null });
+    await approve(bare); await approve(whole);
+    expect(await refused(approve(open))).toBe('Alege materia și capitolul.');
+    await as(admin, `update documents set rights = 'acord' where id = $1`, [own]);
+    const now = async (id: string) => (await as<{ status: string; warnings: string[] }>(admin, 'select status, warnings from questions where id = $1', [id]))[0];
+    expect([await now(bare), (await now(whole)).status]).toEqual([{ status: 'de_verificat', warnings: ['Pentru site îi trebuie explicație și „De ce nu” la fiecare variantă greșită.'] }, 'aprobata']);
+    expect(await refused(approve(bare))).toMatch(/Lipsește explicația/);
+  });
+});
+
 describe('publicarea', () => {
   const publish = (codes: Record<string, string>) => db.server('select mark_published($1)', [codes]);
   const waiting = async (document: string) => (await as<{ to_publish: number; published: number }>(admin, 'select to_publish, published from document_progress where id = $1', [document]))[0];

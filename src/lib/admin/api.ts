@@ -80,7 +80,17 @@ export function adminApi(client: SupabaseClient) {
     },
     async pageImage(document: string, page: number) { const { data, error } = await client.storage.from('pagini').createSignedUrl(imagePath(document, page), 3600); explain(error); return data.signedUrl; },
 
-    async questions(document: string) { const { data, error } = await client.from('questions').select(FIELDS).eq('document_id', document).neq('status', 'nerezolvata').order('first_page').order('number', { nullsFirst: false }).limit(2000); explain(error); return data as AdminQuestion[]; },
+    async questions(document: string) {
+      const all: AdminQuestion[] = [];
+      // Supabase dă cel mult 1.000 de rânduri odată, iar o culegere are mai multe. Ordinea după id leagă bucățile fără goluri.
+      for (let part = 1000; part === 1000;) {
+        const { data, error } = await client.from('questions').select(FIELDS).eq('document_id', document).neq('status', 'nerezolvata').order('first_page').order('number', { nullsFirst: false }).order('id').range(all.length, all.length + 999);
+        explain(error);
+        part = data.length;
+        all.push(...data as AdminQuestion[]);
+      }
+      return all;
+    },
     async saveQuestion(id: string, change: Partial<AdminQuestion>) { const { data, error } = await client.from('questions').update(change).eq('id', id).select(FIELDS).single(); explain(error); return data as AdminQuestion; },
 
     async pause(): Promise<Pause> { const { data, error } = await client.from('worker').select('paused_until, note').gt('paused_until', new Date(Date.now() + 120_000).toISOString()).order('paused_until').limit(1); explain(error); return data.length ? { until: new Date(data[0].paused_until), note: data[0].note } : null; },

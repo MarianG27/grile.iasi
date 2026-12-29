@@ -1,5 +1,7 @@
 // Singurul loc care știe de unde vin grilele. Când vor fi mii, aici se schimbă citirea (de exemplu dintr-o bază de date),
 // iar paginile rămân la fel. Se folosește doar când se pregătesc paginile, nu în browser.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import biologie from '@content/biologie.json';
 import chimie from '@content/chimie-organica.json';
 import fizica from '@content/fizica.json';
@@ -7,9 +9,11 @@ import { ALL, listHref, solveHref } from './links';
 import { LABELS, SET_LIMIT, type Filter, type Label, type Question, type Subject } from './model';
 
 type RawFile = {
-  materie: string; adresa: string;
-  capitole: { nume: string; adresa: string; grile: { id: string; demonstrativa?: boolean; enunt: string; variante: { text: string; deCe?: string }[]; corect: string; explicatie: string }[] }[];
+  materie: string; adresa: string; sursa?: string;
+  capitole: { nume: string; adresa: string; grile: { id: string; demonstrativa?: boolean; enunt: string; variante: { text: string; deCe?: string }[]; corect: string; explicatie: string; loc?: string }[] }[];
 };
+
+const ORDER = ['biologie', 'chimie-organica', 'fizica'];
 
 /** Citește un fișier cu grile. Regulile de scriere sunt verificate de tests/content.test.ts. */
 export function readSubject(file: RawFile): Question[] {
@@ -21,12 +25,26 @@ export function readSubject(file: RawFile): Question[] {
     correct: g.corect as Label,
     explanation: g.explicatie,
     demo: g.demonstrativa ?? false,
+    source: file.sursa ? `${file.sursa}${g.loc ? `, ${g.loc}` : ''}` : null,
     subject,
     chapter: { slug: c.adresa, name: c.nume },
   })));
 }
 
-const QUESTIONS: Question[] = [biologie, chimie, fizica].flatMap(readSubject);
+/**
+ * Grilele din culegeri cu drepturi rezervate, puse de tine în content-local/. Folderul rămâne doar pe calculator: Git îl ignoră, iar
+ * site-ul de pe internet se construiește pe GitHub, unde el nu există. Testele și orice altă construcție „doar publică” îl sar.
+ */
+export function readLocal(folder = path.join(process.cwd(), 'content-local')): RawFile[] {
+  if (process.env.DOAR_PUBLIC || !existsSync(folder)) return [];
+  return readdirSync(folder).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(path.join(folder, f), 'utf8')) as RawFile);
+}
+const LOCAL = readLocal();
+/** Cărțile din care sunt luate grilele locale, pentru subsolul paginii. */
+export const getSources = () => LOCAL.flatMap((f) => f.sursa ?? []);
+
+// Întâi culegerile, ca să rămână ordinea capitolelor din carte.
+const QUESTIONS: Question[] = [...LOCAL, biologie, chimie, fizica].flatMap(readSubject).sort((a, b) => ORDER.indexOf(a.subject.slug) - ORDER.indexOf(b.subject.slug));
 
 /** Materiile și capitolele care au grile, în ordinea din fișiere. */
 export function groupSubjects(questions: Question[]): Subject[] {

@@ -2,6 +2,9 @@
 arhiva/
 *.pdf
 
+# Grile din culegeri cu drepturi rezervate: se văd doar pe site-ul pornit pe calculator
+content-local/
+
 # Local
 .claude/
 .env*

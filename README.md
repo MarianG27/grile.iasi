@@ -42,6 +42,8 @@ Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culeger
 
 La `/admin`, administratorul încarcă un test sau o carte, ca PDF sau poze. AI-ul scoate grilele, le pune pe materii și capitole și propune răspunsul corect. Administratorul le compară cu pagina originală, le corectează, le aprobă și apasă „Publică pe site”.
 
+Cu „Rezolvă”, administratorul lucrează din contul lui grilele unei cărți, pe capitole, ca pe site. Cele dintr-un document „Doar pentru mine” nu ajung niciodată publice.
+
 - Contul, paginile și grilele neverificate stau într-un proiect Supabase, vizibile doar administratorului. Regulile sunt în `supabase/migrations/`.
 - Cheile Groq și GitHub stau numai în Supabase, la **Edge Functions → Secrets**: `GROQ_API_KEY` și `GITHUB_TOKEN_SITE`.
 - Citirea merge mai departe și cu pagina închisă: un ceas din baza de date cheamă funcția AI o dată pe minut, cât timp mai este ceva de lucru.
@@ -80,6 +82,7 @@ npm start
 | `src/components/` | elementele vizuale; `player/` este modul de rezolvare |
 | `supabase/` | administrarea: baza de date și funcția care citește documentele |
 | `scripts/` | pornirea site-ului și cititorul care lucrează pe calculator |
+| `content-local/` | grile din cărți cu drepturi rezervate, văzute doar pe site-ul pornit pe calculator; nu intră în Git |
 | `tests/` | verificările pentru grile, site și administrare |
 
 Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice găzduire, fără server. Culorile, literele și animațiile se schimbă dintr-un singur loc, `src/app/globals.css`.

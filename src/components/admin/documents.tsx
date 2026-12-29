@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminApi, DocumentRow, Pause } from '@/lib/admin/api';
-import { count, questionCount } from '@/lib/model';
-import { Button } from '../button';
+import { count, formatNumber, questionCount } from '@/lib/model';
+import { Button, LinkButton } from '../button';
 import { Trash } from '../icons';
 import { Bar, Notice, Problem } from './ui';
 import { UploadForm } from './upload';
@@ -20,7 +20,7 @@ function state(d: DocumentRow): { text: string; value: number | null } {
   const total = d.unsolved + d.to_review + d.approved + d.rejected;
   if (d.unsolved) return { text: `AI-ul caută răspunsurile: ${total - d.unsolved} din ${questionCount(total)}.`, value: 1 - d.unsolved / total };
   if (!total) return { text: 'Nu am găsit grile în acest document.', value: null };
-  return { text: [d.to_review && `${questionCount(d.to_review)} de verificat`, d.approved && `${d.approved} aprobate`, d.published && `${d.published} pe site`, d.rejected && `${d.rejected} respinse`].filter(Boolean).join(', '), value: null };
+  return { text: [d.to_review && `${questionCount(d.to_review)} de verificat`, d.approved && `${formatNumber(d.approved)} aprobate`, d.published && `${formatNumber(d.published)} pe site`, d.rejected && `${formatNumber(d.rejected)} respinse`].filter(Boolean).join(', '), value: null };
 }
 
 export function Documents({ api, onOpen }: { api: AdminApi; onOpen: (id: string) => void }) {
@@ -94,7 +94,13 @@ export function Documents({ api, onOpen }: { api: AdminApi; onOpen: (id: string)
                 {value !== null && <Bar value={value} label={text} />}
                 {d.failed > 0 && <Notice><p className="font-semibold">{d.failed === 1 ? 'O pagină nu a putut fi citită' : `${pageCount(d.failed)} nu au putut fi citite`}.</p><p><button type="button" className="font-semibold underline underline-offset-3" onClick={() => attempt(() => api.retryPages(d.id))}>Încearcă din nou</button></p></Notice>}
                 {d.uploaded < d.page_count && (resuming === d.id ? <UploadForm api={api} resume={d} onDone={() => { setResuming(null); wake.current(); }} /> : <div><Button kind="text" onClick={() => setResuming(d.id)}>Continuă încărcarea</Button></div>)}
-                {d.to_review + d.approved + d.rejected > 0 && <div><Button onClick={() => onOpen(d.id)} className="max-sm:w-full">{d.to_review ? 'Verifică grilele' : 'Vezi grilele'}</Button></div>}
+                {d.to_review + d.approved + d.rejected > 0 && (
+                  // O carte doar pentru tine este mai ales de rezolvat, iar una pentru site, de verificat.
+                  <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${d.rights === 'privat' ? '' : 'flex-row-reverse justify-end'}`}>
+                    {d.to_review + d.approved > 0 && <LinkButton kind={d.rights === 'privat' ? 'primary' : 'text'} href={`#rezolva/${d.id}`} className={d.rights === 'privat' ? 'max-sm:w-full' : ''}>Rezolvă</LinkButton>}
+                    <Button kind={d.rights === 'privat' ? 'text' : 'primary'} onClick={() => onOpen(d.id)} className={d.rights === 'privat' ? '' : 'max-sm:w-full'}>{d.to_review ? 'Verifică grilele' : 'Vezi grilele'}</Button>
+                  </div>
+                )}
               </li>
             );
           })}

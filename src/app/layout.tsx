@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { SiteNav } from '@/components/site-nav';
+import { getSources } from '@/lib/content';
 import { STORAGE_KEY } from '@/lib/storage-key';
 import { fontVariables } from './fonts';
 import './globals.css';
@@ -18,6 +19,7 @@ export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width'
 const waiting = `try{if(/[?&]grila=/.test(location.search)||localStorage.getItem('${STORAGE_KEY}'))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const sources = getSources();
   return (
     <html lang="ro" className={fontVariables} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: waiting }} /></head>
@@ -26,7 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="shell flex h-15 shrink-0 items-center justify-between"><Logo /><SiteNav /></header>
         <main id="continut" className="shell flex-1">{children}</main>
         <footer className="shell flex flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-small text-muted">
-          <p>Grile demonstrative, scrise pentru acest site. Nu sunt subiecte oficiale.</p>
+          {sources.length ? <p className="max-w-2xl">Grilele sunt din {sources.join('; ')}. Copie personală, doar pe acest calculator. Cele marcate „Demonstrativă” sunt scrise pentru site.</p>
+            : <p>Grile demonstrative, scrise pentru acest site. Nu sunt subiecte oficiale.</p>}
           <p>Proiect independent, fără legătură cu UMF Iași. <Link href="/admin/" prefetch={false} className="rounded-sm underline-offset-4 hover:underline pointer-coarse:py-2.5">Administrare</Link></p>
         </footer>
       </body>

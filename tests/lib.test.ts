@@ -4,10 +4,11 @@ import { getNext, getPage, getPaths, getSet, getSubjects, groupSubjects, PAGE_SI
 import { ALL, listHref, solveHref } from '@/lib/links';
 import { count, fraction, LABELS, questionCount, redoLabel, resultText, SET_LIMIT, stepWindow, type Question } from '@/lib/model';
 import { parseProgress, scoreOf } from '@/lib/progress';
+import { splitStem } from '@/lib/stem';
 
 /** Două mii de grile inventate de test, în 40 de capitole. Nu ajung niciodată pe site. */
 const many: Question[] = Array.from({ length: 2000 }, (_, i) => ({
-  id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, explanation: '', demo: false, correct: LABELS[i % 5],
+  id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, explanation: '', demo: false, source: null, correct: LABELS[i % 5],
   options: LABELS.map((label) => ({ label, text: label, why: null })),
   subject: { slug: `m${i % 3}`, name: `Materia ${i % 3}` }, chapter: { slug: `c${i % 40}`, name: `Capitolul ${i % 40}` },
 }));
@@ -23,6 +24,11 @@ describe('textele', () => {
     expect(shorten('Se dau, în ordine: H~2~O și CO~2~', 28)).toBe('Se dau, în ordine: H~2~O și…');
     expect(shorten('Se dau, în ordine: H~2~O', 21)).toBe('Se dau, în ordine…');
     expect(shorten('a '.repeat(200)).length).toBeLessThanOrEqual(141);
+  });
+  it('pune fiecare afirmație din enunț pe rândul ei', () => {
+    expect(splitStem('Alegeți afirmațiile CORECTE: 1. prima; 2. 70-75% din a doua; 3. a treia')).toEqual({ lead: 'Alegeți afirmațiile CORECTE:', lists: [[{ mark: '1.', text: 'prima' }, { mark: '2.', text: '70-75% din a doua' }, { mark: '3.', text: 'a treia' }]] });
+    expect(splitStem('Asociați: 1. x 2. y 3. z a. m b. n c. o').lists.map((list) => list.map((s) => s.mark + s.text))).toEqual([['1.x', '2.y', '3.z'], ['a.m', 'b.n', 'c.o']]);
+    for (const whole of ['Un corp are 1. masă și 2. viteză.', 'Cât este 2,5 + 1?', '1. una 2. două 3. trei']) expect(splitStem(whole)).toEqual({ lead: whole, lists: [] });
   });
   it('ține numărul lângă unitatea de măsură', () => {
     expect(typeset('9,2 g de etanol, 12 V, 30 cm')).toBe('9,2\u00a0g de etanol, 12\u00a0V, 30\u00a0cm');

@@ -30,7 +30,7 @@ function prepare(): boolean {
   const built = changed('out/index.html');
   // Construit pentru GitHub Pages, site-ul are alte adrese și nu ar merge aici.
   const local = built > 0 && readFileSync(path.join(root, 'out/index.html'), 'utf8').includes('href="/grile/"');
-  if (local && !['src', 'content', 'supabase/functions/_shared', '.env.local', 'next.config.ts', 'package-lock.json'].some((at) => changed(at) > built)) return true;
+  if (local && !['src', 'content', 'content-local', 'supabase/functions/_shared', '.env.local', 'next.config.ts', 'package-lock.json'].some((at) => changed(at) > built)) return true;
   console.log('Pregătesc site-ul. Durează câteva secunde…');
   const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, BASE_PATH: '' } });
   if (status) console.error(`${stdout}\n${stderr}\nSite-ul nu a putut fi pregătit.`);

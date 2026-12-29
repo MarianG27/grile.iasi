@@ -15,7 +15,7 @@ const SUPABASE = { NEXT_PUBLIC_SUPABASE_URL: 'https://proba.supabase.co', NEXT_P
 export default async function setup(project: TestProject) {
   // Cu SITE_URL se verifică site-ul deja publicat, la adresa lui.
   if (process.env.SITE_URL) { project.provide('baseUrl', process.env.SITE_URL.replace(/\/$/, '')); return; }
-  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...SUPABASE, OUT_DIR } });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...SUPABASE, OUT_DIR, DOAR_PUBLIC: '1' } });
   if (status) throw new Error(`Site-ul nu a putut fi construit.\n${stdout}\n${stderr}`);
   // Cu BASE_PATH=/grile.iasi se verifică exact varianta de pe GitHub Pages.
   const base = process.env.BASE_PATH ?? '';

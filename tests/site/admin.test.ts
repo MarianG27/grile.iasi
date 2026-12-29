@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GroqError, type Ask } from '../../supabase/functions/_shared/groq.ts';
 import { inspect, violations } from './checks';
-import { button, open, PHONE, see, to, withBrowser, type Page } from './helpers';
+import { button, link, open, PHONE, see, to, withBrowser, type Page } from './helpers';
 import { ADMIN, fakeSupabase, OTHER } from './supabase';
 
 withBrowser();
@@ -21,9 +21,18 @@ const ask: Ask = async <T>({ user, model }: { user: unknown; model: string }) =>
 function pdf(lines: string[], [width, height] = [595, 842]): Buffer {
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${lines.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] /Count ${lines.length} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   for (const [i, line] of lines.entries()) { const content = `BT /F1 18 Tf 60 ${height - 82} Td (${line}) Tj ET`; objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`); }
+  return file(objects);
+}
+function file(objects: string[], encoding: BufferEncoding = 'utf8'): Buffer {
   let out = '%PDF-1.4\n'; const at = objects.map((o, i) => { const start = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return start; });
   const xref = out.length;
-  return Buffer.from(`${out}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((a) => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return Buffer.from(`${out}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((a) => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`, encoding);
+}
+/** O foaie scanată alb-negru, comprimată ca un fax (CCITT G4), cum fac copiatoarele: 64 de rânduri, fiecare cu mijlocul negru. */
+function scan(): Buffer {
+  const bits = `001${'101010'}${'000001101010'}1${'111'.repeat(63)}${'000000000001'.repeat(2)}`, image = bits.padEnd(Math.ceil(bits.length / 8) * 8, '0').match(/.{8}/g)!.map((b) => String.fromCharCode(parseInt(b, 2))).join('');
+  const content = 'q 595 0 0 842 0 0 cm /S Do Q', dictionary = `/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 64 /Rows 64 >> /Length ${image.length}`;
+  return file(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /S 5 0 R >> >> /Contents 4 0 R >>', `<< /Length ${content.length} >>\nstream\n${content}\nendstream`, `<< ${dictionary} >>\nstream\n${image}\nendstream`], 'latin1');
 }
 let server: Awaited<ReturnType<typeof fakeSupabase>>;
 const start = async (options: Parameters<typeof open>[1] = {}) => { const page = await open('/', options); await page.route(server.host, server.handle); await page.goto(to('/admin/')); await page.getByRole('heading', { level: 1, name: 'Administrare' }).waitFor(); return page; };
@@ -104,6 +113,59 @@ describe('de la PDF la site', () => {
   });
 });
 
+describe('o carte din cont se rezolvă ca pe site', () => {
+  const book = async () => {
+    const [{ id }] = await server.db.as<{ id: string }>(server.db.admin, `insert into documents (title, rights, page_count, joined_at) values ('Culegerea mea', 'privat', 1, now()) returning id`);
+    await server.db.as(server.db.admin, `insert into pages (document_id, number, status, joined) values ($1, 1, 'citita', true)`, [id]);
+    // Două capitole; al doilea trece de limita de 1.000 de rânduri. O grilă cu răspuns de la AI așteaptă încă verificarea.
+    await server.db.as(server.db.admin, `insert into questions (document_id, first_page, last_page, number, stem, options, subject, chapter, answer, answer_source, status, warnings)
+      select $1::uuid, 1, 1, n, 'Întrebarea ' || n || '?', '{unu,doi,trei,patru,cinci}'::text[], 'Biologie', case when n <= 2 then 'Sângele' else 'Sistemul urinar' end, 'B', 'document'::answer_source, 'aprobata'::question_status, '{}'::text[] from generate_series(1, 1203) n
+      union all select $1::uuid, 1, 1, 9999, 'Neverificată?', '{unu,doi,trei,patru,cinci}'::text[], 'Biologie', 'Sângele', 'A', 'ai'::answer_source, 'de_verificat'::question_status, '{Răspuns propus de AI, nu era în document.}'::text[]`, [id]);
+  };
+  it('capitole, verificare, rezultat și capitolul următor, iar pe prima pagină nu apare nimic din ea', async () => {
+    await book();
+    const page = await inside(PHONE);
+    await see(page, 'doar pentru tine');
+    await shot(page, 'carti');
+    await link(page, 'Rezolvă').click();
+    await see(page, '1.203 grile, doar pentru tine.');
+    expect(await page.getByRole('list', { name: 'Capitole' }).getByRole('link').allInnerTexts()).toEqual([expect.stringMatching(/Sângele\s+2 grile/), expect.stringMatching(/Sistemul urinar\s+1\.201 grile/)]);
+    await shot(page, 'capitole');
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole('link', { name: /Sângele/ }).click();
+    await page.getByRole('heading', { name: 'Întrebarea 1?' }).waitFor();
+    await page.getByRole('radio', { name: 'unu' }).check({ force: true });
+    await button(page, 'Verifică').click();
+    await see(page, 'Corect este B');
+    // Cartea nu are explicații, deci apare textul variantei corecte.
+    expect(await page.locator('[data-answer]').innerText()).toMatch(/Corect este B\s+doi/);
+    await shot(page, 'grila');
+    await button(page, 'Următoarea').click();
+    await page.getByRole('heading', { name: 'Întrebarea 2?' }).waitFor();
+    await page.getByRole('radio', { name: 'doi' }).check({ force: true });
+    await button(page, 'Verifică').click();
+    await button(page, 'Vezi rezultatul').click();
+    await see(page, 'Ai terminat setul.');
+    await link(page, 'Capitolul următor').click();
+    await page.getByRole('heading', { name: 'Întrebarea 3?' }).waitFor();
+    expect(page.url()).toMatch(/#rezolva\/[\w-]+\/sistemul-urinar$/);
+    // Înapoi, din telefon: la capitole ajungi prin linkul materiei, iar progresul este acolo.
+    await link(page, 'Biologie').click();
+    await see(page, '2 din 1.203 rezolvate: 1 corectă, 1 greșită.');
+    await page.goto(to('/'));
+    await see(page, 'Prima grilă');
+    expect(await page.locator('main').innerText()).not.toContain('Întrebarea');
+  });
+  it('grilele neverificate așteaptă, iar lista spune asta', async () => {
+    await server.db.owner(`with d as (insert into documents (title, rights, page_count, joined_at) values ('Test nou', 'privat', 1, now()) returning id) insert into questions (document_id, first_page, last_page, stem, options, subject, chapter, answer, answer_source, status, warnings) select id, 1, 1, 'x?', '{a,b,c,d,e}', 'Biologie', 'Sângele', 'A', 'ai', 'de_verificat', '{Răspuns propus de AI}' from d`);
+    const page = await inside();
+    await link(page, 'Rezolvă').click();
+    await see(page, 'Nicio grilă gata de rezolvat. Verifică și aprobă întâi câteva.');
+    await page.getByRole('link', { name: 'Toate documentele' }).click();
+    await see(page, 'Test nou');
+  });
+});
+
 describe('pe telefon', () => {
   it('verifici o grilă cu degetul, fără să iasă ceva din ecran', async () => {
     const page = await inside(PHONE);
@@ -180,6 +242,15 @@ describe('când ceva nu merge', () => {
     // Fiecare jumătate este acum mai înaltă decât lată.
     const sizes = await page.evaluate(async (all) => Promise.all(all.map(async (b) => { const p = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b}`)).blob()); return p.height > p.width && p.height === 1800; })), [...server.images.values()].map((b) => b.toString('base64')));
     expect(sizes).toEqual([true, true]);
+  });
+  it('o carte scanată alb-negru, ca un fax, nu se urcă albă', async () => {
+    reading = { 1: { grile: [grila(1)], maiSunt: false, barem: [] } };
+    const page = await inside();
+    await page.getByLabel('Fișiere').setInputFiles({ name: 'scanat.pdf', mimeType: 'application/pdf', buffer: scan() });
+    await button(page, 'Încarcă').click();
+    await see(page, '1 grilă de verificat');
+    const grey = await page.evaluate(async (b) => { const p = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b}`)).blob()), c = document.createElement('canvas').getContext('2d')!; c.canvas.width = p.width; c.canvas.height = p.height; c.drawImage(p, 0, 0); return [0.1, 0.5, 0.9].map((x) => c.getImageData(p.width * x, p.height / 2, 1, 1).data[0]); }, [...server.images.values()][0].toString('base64'));
+    expect(grey.map((g) => (g < 60 ? 'negru' : g > 200 ? 'alb' : 'gri'))).toEqual(['alb', 'negru', 'alb']);
   });
   it('un fișier care nu este PDF sau poză este refuzat, iar un document se poate șterge', async () => {
     const page = await inside();

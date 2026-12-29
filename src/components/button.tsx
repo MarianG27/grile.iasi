@@ -15,4 +15,6 @@ type Kind = keyof typeof kinds;
 const classes = (kind: Kind, extra = '') => `${base} ${kinds[kind]} ${extra}`;
 
 export const Button = ({ kind = 'primary', className, type = 'button', ...props }: ComponentProps<'button'> & { kind?: Kind }) => <button type={type} className={classes(kind, className)} {...props} />;
-export const LinkButton = ({ kind = 'primary', className, ...props }: ComponentProps<typeof Link> & { kind?: Kind }) => <Link className={classes(kind, className)} {...props} />;
+/** În administrare, ecranele stau după #. Acolo mergem cu un link obișnuit, ca butonul Înapoi al telefonului să știe de ele. */
+export const TextLink = ({ href, ...props }: Omit<ComponentProps<'a'>, 'href'> & { href: string }) => (href.startsWith('#') ? <a href={href} {...props} /> : <Link href={href} {...props} />);
+export const LinkButton = ({ kind = 'primary', className, ...props }: ComponentProps<typeof TextLink> & { kind?: Kind }) => <TextLink className={classes(kind, className)} {...props} />;

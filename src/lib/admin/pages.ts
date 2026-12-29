@@ -20,6 +20,23 @@ export type Opened = {
 };
 export class FileProblem extends Error {}
 
+/**
+ * Piesele pentru poze comprimate ca un fax (CCITT, JBIG2) sau JPEG 2000, cum fac copiatoarele. Fără ele, o carte scanată ar ieși albă.
+ * Se descarcă doar când o pagină are nevoie de ele.
+ */
+const DECODERS: Record<string, URL> = {
+  'jbig2.wasm': new URL('pdfjs-dist/wasm/jbig2.wasm', import.meta.url),
+  'openjpeg.wasm': new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url),
+  'qcms_bg.wasm': new URL('pdfjs-dist/wasm/qcms_bg.wasm', import.meta.url),
+};
+class Decoders {
+  async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
+    const response = DECODERS[filename] && await fetch(DECODERS[filename]);
+    if (!response?.ok) throw new Error(`Lipsește ${filename}.`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+}
+
 async function picture(sheet: Sheet, half: Half): Promise<Blob> {
   const [from, share] = half ? HALVES[half] : [0, 1];
   const width = sheet.width * share, scale = Math.min(LONG_SIDE / Math.max(width, sheet.height), 4);
@@ -40,7 +57,7 @@ async function openPdf(file: File, closing: (() => void)[]): Promise<Sheet[]> {
   const pdf = await import('pdfjs-dist');
   pdf.GlobalWorkerOptions.workerPort ??= new Worker(new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url), { type: 'module' });
   const address = URL.createObjectURL(file);
-  const loading = pdf.getDocument({ url: address, disableAutoFetch: true, disableStream: true });
+  const loading = pdf.getDocument({ url: address, disableAutoFetch: true, disableStream: true, BinaryDataFactory: Decoders, useWorkerFetch: false });
   closing.push(() => { void loading.destroy(); URL.revokeObjectURL(address); });
   let source: PDFDocumentProxy;
   try { source = await loading.promise; } catch (e) {

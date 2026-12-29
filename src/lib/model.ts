@@ -12,6 +12,8 @@ export type Question = {
   correct: Label;
   explanation: string;
   demo: boolean;
+  /** Cartea din care este luată, cu locul ei. Lipsește la grilele scrise pentru site. */
+  source: string | null;
   subject: Place;
   chapter: Place;
 };

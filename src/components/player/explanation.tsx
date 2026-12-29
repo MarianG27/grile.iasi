@@ -14,10 +14,10 @@ const Why = ({ option, emphasis }: { option: Option; emphasis?: boolean }) => (
   </div>
 );
 
-export const ExplanationPlaceholder = () => (
+export const ExplanationPlaceholder = ({ bare }: { bare: boolean }) => (
   <div className="rounded-card border-[1.5px] border-dashed border-subject/40 bg-subject-soft/70 p-6 font-medium text-muted max-lg:hidden">
     <div className="mb-3.5"><Circle tone="icon" size="size-10 text-[1.25rem]"><Bulb /></Circle></div>
-    Explicația apare aici după ce verifici răspunsul.
+    {bare ? 'Răspunsul corect apare aici după ce verifici.' : 'Explicația apare aici după ce verifici răspunsul.'}
   </div>
 );
 
@@ -31,7 +31,7 @@ export function Explanation({ question: q, chosen, fresh, onRetry }: { question:
     <div className={`grid gap-3 ${fresh ? 'animate-arrive' : ''}`}>
       <div data-answer className="scroll-mt-4 rounded-card bg-strong px-5.5 pt-5 pb-5.5 text-paper lg:px-6">
         <h2 className="text-heading font-bold">{right ? 'Corect.' : `Corect este ${q.correct}`}</h2>
-        <p className="mt-2 text-[0.90625rem] leading-[1.6] text-on-strong"><RichText>{q.explanation}</RichText></p>
+        <p className="mt-2 text-[0.90625rem] leading-[1.6] text-on-strong"><RichText>{q.explanation || q.options.find((o) => o.label === q.correct)!.text}</RichText></p>
       </div>
       {mine && <Why option={mine} emphasis />}
       {open && others.map((o) => <Why key={o.label} option={o} />)}

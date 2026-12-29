@@ -33,14 +33,14 @@ export async function fakeSupabase(ask: Ask) {
   async function rest(user: string | null, table: string, params: URLSearchParams, method: string, body: unknown, single: boolean) {
     const values: unknown[] = [];
     const add = (v: unknown) => `$${values.push(v)}`;
-    const where = [...params].filter(([k]) => !['select', 'order', 'limit', 'on_conflict', 'columns'].includes(k)).map(([k, v]) => { const [, op, value] = /^(\w+)\.(.*)$/s.exec(v)!; return `${k} ${OPERATORS[op]} ${add(value)}`; });
+    const where = [...params].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)).map(([k, v]) => { const [, op, value] = /^(\w+)\.(.*)$/s.exec(v)!; return `${k} ${OPERATORS[op]} ${add(value)}`; });
     const filter = where.length ? ` where ${where.join(' and ')}` : '';
     const columns = params.get('select') ?? '*';
     const row = (Array.isArray(body) ? body[0] : body) as Record<string, unknown> | null;
     let query: string;
     if (method === 'GET') {
       const order = params.get('order')?.split(',').map((o) => { const [name, ...rest_] = o.split('.'); return `${name} ${rest_.includes('desc') ? 'desc' : 'asc'}${rest_.includes('nullslast') ? ' nulls last' : ''}`; }).join(', ');
-      query = `select ${columns} from ${table}${filter}${order ? ` order by ${order}` : ''}${params.get('limit') ? ` limit ${Number(params.get('limit'))}` : ''}`;
+      query = `select ${columns} from ${table}${filter}${order ? ` order by ${order}` : ''}${/* Ca la Supabase: cel mult 1.000 de rânduri odată, orice ai cere. */ ` limit ${Math.min(1000, Number(params.get('limit') ?? 1000))} offset ${Number(params.get('offset') ?? 0)}`}`;
     } else if (method === 'POST') {
       const names = Object.keys(row!);
       query = `insert into ${table} (${names.join(', ')}) values (${names.map((n) => add(row![n])).join(', ')})${params.get('on_conflict') ? ` on conflict (${params.get('on_conflict')}) do nothing` : ''} returning ${columns}`;
