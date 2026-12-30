@@ -208,10 +208,12 @@ describe('o carte din cont se rezolvă ca pe site', () => {
   });
   it('o grilă din fizică își arată desenul și fracțiile', async () => {
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    await server.db.owner(`with d as (insert into documents (title, rights, page_count, joined_at) values ('Fizica mea', 'privat', 1, now()) returning id) insert into questions (document_id, first_page, last_page, stem, options, subject, chapter, answer, answer_source, status, figure) select id, 1, 1, 'Curentul din figură este:', array['{U|R}', '{R|U}', 'c', 'd', 'e'], 'Fizică', 'Curent continuu', 'A', 'document', 'de_verificat', 'data:image/png;base64,${png}' from d`);
+    await server.db.owner(`with d as (insert into documents (title, rights, page_count, joined_at) values ('Fizica mea', 'privat', 1, now()) returning id) insert into questions (document_id, first_page, last_page, stem, options, subject, chapter, answer, answer_source, status, figure) select id, 1, 1, E'Curentul din figură este:\\nunde: R – rezistența.', array['{U|R}', '{R|U}', 'c', 'd', 'e'], 'Fizică', 'Curent continuu', 'A', 'document', 'de_verificat', 'data:image/png;base64,${png}' from d`);
     const page = await inside();
     await link(page, 'Acasă').click();
     await page.getByRole('link', { name: /^Curent continuu/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Curentul din figură este:', exact: true }).waitFor();
+    await see(page, 'unde: R – rezistența.');
     await page.getByRole('radio', { name: 'U supra R' }).check({ force: true });
     expect(await page.getByAltText('Desenul grilei').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
     const [top, bottom] = await page.locator('label .frac').first().locator('> span:not(.sr-only)').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));

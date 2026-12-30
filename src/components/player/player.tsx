@@ -59,7 +59,7 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
   const answer = question ? answers[question.id] : undefined;
   const chosen = question ? (answer?.chosen ?? drafts[question.id] ?? null) : null;
   const target = unanswered(index);
-  const { lead, lists } = splitStem(question?.stem ?? '');
+  const { lead, lists, note } = splitStem(question?.stem ?? '');
 
   const place = (i: number): Resume => {
     const q = questions[i], where = `Ai rămas la ${filter.chapter && !home ? q.chapter.name : q.subject.name}, grila ${offset + i + 1}`;
@@ -149,6 +149,7 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
             <section aria-label={`Grila ${offset + index + 1}`} className="lg:card lg:px-7 lg:pt-6.5 lg:pb-6">
               <h1 ref={heading} tabIndex={-1} className="text-question font-[650] text-pretty"><RichText>{lead}</RichText></h1>
               {lists.map((items) => <Statements key={items[0].mark} items={items} />)}
+              {note && <p className="mt-2 text-body font-medium text-muted"><RichText>{note}</RichText></p>}
               {/* eslint-disable-next-line @next/next/no-img-element -- desenul este deja mic și scris în pagină */}
               {question.figure && <img src={question.figure} alt="Desenul grilei" className="mt-4 max-h-72 max-w-full rounded-control border-[1.5px] border-line bg-paper p-2" />}
               <Options question={question} chosen={chosen} verified={Boolean(answer)} onChoose={choose} />
