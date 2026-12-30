@@ -1,5 +1,6 @@
 'use client';
 
+import { formatNumber } from '@/lib/model';
 import { scoreOf, useProgress } from '@/lib/progress';
 import { Check, Cross } from './icons';
 import { Circle } from './circle';
@@ -9,7 +10,7 @@ export function ChapterMarks({ ids }: { ids: string[] }) {
   const { answers } = useProgress();
   const { solved, correct } = scoreOf(ids, answers);
   const label = solved ? `Rezolvate: ${solved} din ${ids.length}. Corecte: ${correct}.` : 'Nerezolvat.';
-  if (ids.length > 5) return <span className="shrink-0 text-small text-muted tabular"><span className="sr-only">{label}</span><span aria-hidden="true">{solved ? `${solved}/${ids.length}` : ids.length}</span></span>;
+  if (ids.length > 5) return <span className="shrink-0 text-small text-muted tabular"><span className="sr-only">{label}</span><span aria-hidden="true">{solved ? `${formatNumber(solved)}/${formatNumber(ids.length)}` : formatNumber(ids.length)}</span></span>;
   return (
     <span className="flex shrink-0 gap-1">
       <span className="sr-only">{label}</span>

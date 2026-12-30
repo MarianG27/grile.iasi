@@ -10,7 +10,7 @@ import { splitStem } from '@/lib/stem';
 import { Button, TextLink } from '../button';
 import { ChevronLeft, ChevronRight, SubjectIcon } from '../icons';
 import { plainText, RichText } from '../rich-text';
-import { Explanation, ExplanationPlaceholder } from './explanation';
+import { AnswerPanel, AnswerPlaceholder } from './answer';
 import { Options } from './options';
 import { Result } from './result';
 import { Statements } from './statements';
@@ -21,7 +21,7 @@ const NUDGE = 'Alege întâi o variantă.';
 /** Un clic pe buton nu ia cursorul de tastatură din grilă, altfel Enter ar apăsa din nou același buton. */
 const keepFocus = (e: MouseEvent) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); };
 
-/** `home` este lista din care vin grilele din cont. Ele nu au adresă proprie și nu apar pe prima pagină, unde le-ar putea vedea altcineva. */
+/** `home` este cartea din cont din care vin grilele, ca #rezolva/…. Ele nu au adresă proprie. */
 type Props = { set: QuestionSet; filter: Filter; next: NextStep; home?: string };
 
 /** Paginile sunt pregătite dinainte, iar grila cerută (?grila=…) se află abia în browser. Până atunci pagina are setul de la început. */
@@ -62,8 +62,9 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
   const { lead, lists } = splitStem(question?.stem ?? '');
 
   const place = (i: number): Resume => {
-    const q = questions[i];
-    return { id: q.id, href: solveHref(filter, offset + i, q.id), where: `Ai rămas la ${filter.chapter ? q.chapter.name : q.subject.name}, grila ${offset + i + 1}`, stem: q.stem };
+    const q = questions[i], where = `Ai rămas la ${filter.chapter && !home ? q.chapter.name : q.subject.name}, grila ${offset + i + 1}`;
+    // Dintr-o grilă din cont ținem minte doar capitolul. Enunțul ei nu se scrie în browser.
+    return home ? { id: q.id, href: `/admin/${home}/${filter.chapter}`, where, stem: q.chapter.name } : { id: q.id, href: solveHref(filter, offset + i, q.id), where, stem: q.stem };
   };
   const go = (to: Step) => {
     if (typeof to === 'number' && (to < 0 || to >= questions.length)) return;
@@ -88,7 +89,7 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
     setPicked(index);
     setFresh(question.id);
     saveAnswer(question.id, { chosen, correct: chosen === question.correct });
-    if (!home) rememberPlace(target < 0 ? null : place(target));
+    rememberPlace(target < 0 ? null : place(target));
   };
   const restart = (ids: string[]) => {
     forgetAnswers(ids);
@@ -97,15 +98,15 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
   };
 
   // Grila deschisă și încă nerezolvată este locul în care elevul se întoarce data viitoare.
-  const remember = useEffectEvent(() => { if (!home && question && !answer) rememberPlace(place(index)); });
+  const remember = useEffectEvent(() => { if (question && !answer) rememberPlace(place(index)); });
   useEffect(() => { if (ready) remember(); }, [ready, index]);
 
   useEffect(() => {
     const what = after.current;
     after.current = null;
     if (what === 'move') { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }
-    // Pe telefon, explicația poate fi sub marginea ecranului: o aducem în vedere, fără să ascundem grila.
-    if (what === 'verify') notes.current?.querySelector('[data-answer]')?.scrollIntoView({ behavior: keys ? 'auto' : 'smooth', block: 'nearest' });
+    // Pe telefon, răspunsul poate fi sub marginea ecranului: îl aducem în vedere, fără să ascundem grila.
+    if (what === 'verify') notes.current?.firstElementChild?.scrollIntoView({ behavior: keys ? 'auto' : 'smooth', block: 'nearest' });
   }, [step, answer, keys]);
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -148,6 +149,8 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
             <section aria-label={`Grila ${offset + index + 1}`} className="lg:card lg:px-7 lg:pt-6.5 lg:pb-6">
               <h1 ref={heading} tabIndex={-1} className="text-question font-[650] text-pretty"><RichText>{lead}</RichText></h1>
               {lists.map((items) => <Statements key={items[0].mark} items={items} />)}
+              {/* eslint-disable-next-line @next/next/no-img-element -- desenul este deja mic și scris în pagină */}
+              {question.figure && <img src={question.figure} alt="Desenul grilei" className="mt-4 max-h-72 max-w-full rounded-control border-[1.5px] border-line bg-paper p-2" />}
               <Options question={question} chosen={chosen} verified={Boolean(answer)} onChoose={choose} />
               <div className="mt-5.5 hidden items-center gap-3.5 lg:flex">
                 <Button className="min-w-34" onClick={primary}>{label}</Button>
@@ -155,8 +158,8 @@ function PlayerView({ set, filter, next, home, asked }: Props & { asked: string 
                 <div className="ml-auto flex gap-2">{previous}{following}</div>
               </div>
             </section>
-            <aside ref={notes} aria-label="Explicația">
-              {answer ? <Explanation key={question.id} question={question} chosen={answer.chosen} fresh={fresh === question.id} onRetry={() => restart([question.id])} /> : <ExplanationPlaceholder bare={!question.explanation} />}
+            <aside ref={notes} aria-label="Răspunsul corect">
+              {answer ? <AnswerPanel key={question.id} question={question} chosen={answer.chosen} fresh={fresh === question.id} onRetry={() => restart([question.id])} /> : <AnswerPlaceholder />}
             </aside>
           </div>
           {question.source && <p className="pt-4 text-small text-muted">Sursa: {question.source}.</p>}

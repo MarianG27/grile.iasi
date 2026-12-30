@@ -2,6 +2,7 @@
 // Cheia de aici este cea publică, făcută să fie văzută. Accesul îl hotărăsc regulile din baza de date, nu pagina.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Letter } from '../../../supabase/functions/_shared/read.ts';
+import { SESSION_KEY } from '../storage-key';
 
 export type Rights = 'privat' | 'propriu' | 'acord';
 export type DocumentRow = {
@@ -14,14 +15,16 @@ export type AdminQuestion = {
   id: string; document_id: string; first_page: number; last_page: number; number: number | null;
   stem: string; options: string[]; subject: string | null; chapter: string | null;
   answer: Letter | null; answer_source: 'document' | 'ai' | 'manual' | null; warnings: string[];
-  explanation: string; why: Partial<Record<Letter, string>>; status: QuestionStatus; on_site: boolean;
+  explanation: string; why: Partial<Record<Letter, string>>; status: QuestionStatus; on_site: boolean; figure: string | null;
 };
+/** Un capitol dintr-o carte, cu grilele gata de rezolvat. */
+export type ShelfRow = { document_id: string; title: string; subject: string | null; chapter: string | null; ids: string[] };
 /** Doar pauzele lungi, ca limita zilnică. Cele de sub un minut sunt mersul obișnuit al planului gratuit. */
 export type Pause = { until: Date; note: string | null } | null;
 /** O problemă spusă pe înțelesul administratorului. */
 export class AdminError extends Error {}
 
-const FIELDS = 'id, document_id, first_page, last_page, number, stem, options, subject, chapter, answer, answer_source, warnings, explanation, why, status, on_site';
+const FIELDS = 'id, document_id, first_page, last_page, number, stem, options, subject, chapter, answer, answer_source, warnings, explanation, why, status, on_site, figure';
 const imagePath = (document: string, page: number) => `${document}/${page}.jpg`;
 
 /** Mesajele scrise de noi în bază sunt deja în română. Celelalte se traduc. */
@@ -33,6 +36,18 @@ function explain(error: { message: string; code?: string; status?: number } | nu
   if (/fetch|network/i.test(error.message)) throw new AdminError('Nu pot ajunge la server. Verifică internetul.');
   if (error.code === 'PGRST301' || error.status === 401) throw new AdminError('Sesiunea a expirat. Intră din nou în cont.');
   throw new AdminError('Ceva nu a mers. Încearcă din nou.');
+}
+
+/** Supabase dă cel mult 1.000 de rânduri odată, iar o culegere are mai multe. Ordinea trebuie să se termine cu id-ul, ca bucățile să se lege fără goluri. */
+async function every<T>(part: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: Parameters<typeof explain>[0] }>): Promise<T[]> {
+  const all: T[] = [];
+  for (let got = 1000; got === 1000;) {
+    const { data, error } = await part(all.length, all.length + 999);
+    explain(error);
+    got = data!.length;
+    all.push(...data as T[]);
+  }
+  return all;
 }
 
 /** Mesajul trimis de funcția de pe server, dacă are unul. La o sesiune expirată răspunde biblioteca ei, în engleză. */
@@ -80,17 +95,14 @@ export function adminApi(client: SupabaseClient) {
     },
     async pageImage(document: string, page: number) { const { data, error } = await client.storage.from('pagini').createSignedUrl(imagePath(document, page), 3600); explain(error); return data.signedUrl; },
 
-    async questions(document: string) {
-      const all: AdminQuestion[] = [];
-      // Supabase dă cel mult 1.000 de rânduri odată, iar o culegere are mai multe. Ordinea după id leagă bucățile fără goluri.
-      for (let part = 1000; part === 1000;) {
-        const { data, error } = await client.from('questions').select(FIELDS).eq('document_id', document).neq('status', 'nerezolvata').order('first_page').order('number', { nullsFirst: false }).order('id').range(all.length, all.length + 999);
-        explain(error);
-        part = data.length;
-        all.push(...data as AdminQuestion[]);
-      }
-      return all;
-    },
+    questions: (document: string) => every<AdminQuestion>((from, to) => client.from('questions').select(FIELDS).eq('document_id', document).neq('status', 'nerezolvata').order('first_page').order('number', { nullsFirst: false }).order('id').range(from, to)),
+    /** Capitolele din toate cărțile care au grile gata de rezolvat, cu cea mai nouă carte prima. */
+    async shelf() { const { data, error } = await client.from('shelf').select('document_id, title, subject, chapter, ids').order('created_at', { ascending: false }).order('place'); explain(error); return data as ShelfRow[]; },
+    /** Grilele unui capitol, gata de rezolvat. */
+    chapter: (document: string, name: string | null) => every<AdminQuestion>((from, to) => {
+      const ready = client.from('questions').select(FIELDS).eq('document_id', document).eq('solvable', true);
+      return (name === null ? ready.is('chapter', null) : ready.eq('chapter', name)).order('first_page').order('number', { nullsFirst: false }).order('id').range(from, to);
+    }),
     async saveQuestion(id: string, change: Partial<AdminQuestion>) { const { data, error } = await client.from('questions').update(change).eq('id', id).select(FIELDS).single(); explain(error); return data as AdminQuestion; },
 
     async pause(): Promise<Pause> { const { data, error } = await client.from('worker').select('paused_until, note').gt('paused_until', new Date(Date.now() + 120_000).toISOString()).order('paused_until').limit(1); explain(error); return data.length ? { until: new Date(data[0].paused_until), note: data[0].note } : null; },
@@ -104,5 +116,6 @@ export function adminApi(client: SupabaseClient) {
 export type AdminApi = ReturnType<typeof adminApi>;
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-/** Null până când site-ul este legat de proiectul Supabase. */
-export const createAdmin = () => (url && key ? adminApi(createClient(url, key, { auth: { storageKey: 'grile-iasi-admin' } })) : null);
+let admin: AdminApi | null = null;
+/** O singură legătură pe pagină, ca două să nu reînnoiască deodată aceeași sesiune. Null până când site-ul este legat de proiectul Supabase. */
+export const getAdmin = () => (admin ??= url && key ? adminApi(createClient(url, key, { auth: { storageKey: SESSION_KEY } })) : null);

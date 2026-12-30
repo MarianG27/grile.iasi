@@ -4,12 +4,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getSubjects, readSubject } from '@/lib/content';
 import { LABELS, type Question } from '@/lib/model';
-import { parseRich } from '@/components/rich-text';
+import { plainText } from '@/components/rich-text';
 
 const dir = path.resolve(import.meta.dirname, '../content');
 const files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((name) => ({ name, raw: readFileSync(path.join(dir, name), 'utf8') }));
 const questions = files.flatMap((f) => readSubject(JSON.parse(f.raw)));
-const texts = (q: Question) => [q.stem, q.explanation, ...q.options.flatMap((o) => [o.text, o.why ?? ''])].filter(Boolean);
+/** Explicațiile rămân în fișiere, scrise și verificate, chiar dacă site-ul nu le arată deocamdată. */
+type Notes = { id: string; explicatie: string; variante: { deCe?: string }[] };
+const notes = new Map(files.flatMap((f) => (JSON.parse(f.raw) as { capitole: { grile: Notes[] }[] }).capitole.flatMap((c) => c.grile)).map((g) => [g.id, { explanation: g.explicatie, why: g.variante.map((v) => v.deCe) }]));
+const texts = (q: Question) => [q.stem, notes.get(q.id)!.explanation, ...q.options.map((o) => o.text), ...notes.get(q.id)!.why.flatMap((w) => w ?? [])];
 /** Lista grilelor care nu respectă o regulă. Trebuie să fie goală. */
 const broken = (rule: (q: Question) => boolean) => questions.filter((q) => !rule(q)).map((q) => q.id);
 
@@ -27,14 +30,14 @@ describe('conținutul grilelor', () => {
     expect(broken((q) => LABELS.includes(q.correct))).toEqual([]);
   });
   it('fiecare variantă greșită spune de ce este greșită, iar cea corectă are explicația', () => {
-    expect(broken((q) => q.options.every((o) => (o.label === q.correct ? o.why === null : (o.why?.length ?? 0) >= 15)))).toEqual([]);
-    expect(broken((q) => q.explanation.length >= 60)).toEqual([]);
+    expect(broken((q) => notes.get(q.id)!.why.every((w, i) => (LABELS[i] === q.correct ? w === undefined : (w?.length ?? 0) >= 15)))).toEqual([]);
+    expect(broken((q) => notes.get(q.id)!.explanation.length >= 60)).toEqual([]);
   });
   it('textele sunt scrise îngrijit', () => {
     expect(broken((q) => texts(q).every((t) => t === t.trim() && !/ {2}|[şţŞŢ"]|\.{3}/.test(t)))).toEqual([]);
-    expect(broken((q) => texts(q).every((t) => parseRich(t).every((p) => !/[~^]/.test(p.text))))).toEqual([]);
+    expect(broken((q) => texts(q).every((t) => !/[~^{}]/.test(plainText(t))))).toEqual([]);
     expect(broken((q) => /[?:)]$/.test(q.stem))).toEqual([]);
-    expect(broken((q) => /[.!]$/.test(q.explanation) && q.options.every((o) => !o.why || o.why.endsWith('.')))).toEqual([]);
+    expect(broken((q) => /[.!]$/.test(notes.get(q.id)!.explanation) && notes.get(q.id)!.why.every((w) => !w || w.endsWith('.')))).toEqual([]);
   });
   it('adresele materiilor și capitolelor sunt unice, fără diacritice și cu cel puțin o literă', () => {
     const subjects = getSubjects();

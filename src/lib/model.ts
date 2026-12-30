@@ -4,13 +4,14 @@ export const LABELS = ['A', 'B', 'C', 'D', 'E'] as const;
 export type Label = (typeof LABELS)[number];
 
 type Place = { slug: string; name: string };
-export type Option = { label: Label; text: string; why: string | null };
+export type Option = { label: Label; text: string };
 export type Question = {
   id: string;
   stem: string;
   options: Option[];
   correct: Label;
-  explanation: string;
+  /** Desenul din carte, ca imagine scrisă direct în adresă: data:image/png;base64,… */
+  figure: string | null;
   demo: boolean;
   /** Cartea din care este luată, cu locul ei. Lipsește la grilele scrise pentru site. */
   source: string | null;
@@ -18,8 +19,9 @@ export type Question = {
   chapter: Place;
 };
 
-type Chapter = Place & { ids: string[] };
-export type Subject = Place & { chapters: Chapter[]; total: number };
+/** `href` au doar materiile și capitolele din cont. Cele publice stau la adresele din links.ts. */
+export type Chapter = Place & { ids: string[]; href?: string };
+export type Subject = Place & { chapters: Chapter[]; total: number; href?: string };
 
 /** Ce grile se văd: toate, o materie sau un capitol. */
 export type Filter = { subject: string | null; chapter: string | null };

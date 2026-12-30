@@ -1,7 +1,7 @@
 {
   "name": "Grile Iași",
   "short_name": "Grile Iași",
-  "description": "Grile pentru admiterea la Medicină, UMF Iași. Răspunzi, verifici și afli pe loc de ce.",
+  "description": "Grile pentru admiterea la Medicină, UMF Iași. Răspunzi, verifici și vezi pe loc răspunsul corect.",
   "lang": "ro",
   "id": "./",
   "start_url": "./",

@@ -5,7 +5,7 @@ import { answered, button, open, pick, PHONE, QUESTIONS, withBrowser, type Page 
 
 withBrowser();
 const some = answered(['bio-001', 'bio-002', 'bio-003'], ['bio-003']);
-const verify = async (page: Page) => { await pick(page, 'A'); await button(page, 'Verifică').click(); await page.locator('[data-answer]').waitFor(); await page.getByRole('button', { name: /^Vezi (și|de ce)/ }).click(); };
+const verify = async (page: Page) => { await pick(page, 'A'); await button(page, 'Verifică').click(); await page.locator('[data-answer]').waitFor(); await button(page, 'Copiază grila').click(); await button(page, 'Grila este copiată').waitFor(); };
 const SCREENS: { name: string; at: string; saved?: typeof some; act?: (page: Page) => Promise<void> }[] = [
   { name: 'acasă, prima vizită', at: '/' },
   { name: 'acasă, cu progres', at: '/', saved: some },

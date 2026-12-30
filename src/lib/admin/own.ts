@@ -1,34 +1,42 @@
-// Grilele din cont, în forma celor de pe site, ca să se rezolve pe același ecran.
+// Grilele din cont, în forma celor de pe site: apar pe pagina principală și se rezolvă pe același ecran.
 import { CATALOG, slugOf } from '../../../supabase/functions/_shared/catalog.ts';
-import { LABELS, type Question } from '../model';
-import type { AdminQuestion } from './api';
+import { LABELS, type Chapter, type Question, type Subject } from '../model';
+import type { AdminQuestion, ShelfRow } from './api';
 
-/**
- * Se rezolvă grilele aprobate și cele citite din carte cu răspunsul din barem, fără nimic de lămurit. Restul așteaptă să le verifici:
- * un răspuns propus de AI nu trebuie învățat înainte să-l vadă cineva.
- */
-export const canSolve = (q: AdminQuestion) => q.answer !== null && q.options.length > 1 && (q.status === 'aprobata' || (q.status === 'de_verificat' && q.answer_source === 'document' && !q.warnings.length));
+const subjectOf = (name: string | null) => ({ slug: CATALOG.find((s) => s.name === name)?.slug ?? '', name: name ?? 'Grile' });
+const chapterOf = (name: string | null) => (name ? { slug: slugOf(name), name } : { slug: 'fara-capitol', name: 'Fără capitol' });
 
 export const toQuestion = (q: AdminQuestion): Question => ({
   id: q.id,
   stem: q.stem,
-  options: q.options.map((text, i) => ({ label: LABELS[i], text, why: q.why[LABELS[i]] || null })),
+  figure: q.figure,
+  options: q.options.map((text, i) => ({ label: LABELS[i], text })),
   correct: q.answer!,
-  explanation: q.explanation,
   demo: false,
   source: null,
-  subject: { slug: CATALOG.find((s) => s.name === q.subject)?.slug ?? '', name: q.subject ?? 'Grile' },
-  chapter: q.chapter ? { slug: slugOf(q.chapter), name: q.chapter } : { slug: 'fara-capitol', name: 'Fără capitol' },
+  subject: subjectOf(q.subject),
+  chapter: chapterOf(q.chapter),
 });
 
-export type OwnChapter = { slug: string; name: string; subject: string; questions: Question[] };
-/** Capitolele care au grile de rezolvat, în ordinea din carte. */
-export function chaptersOf(all: AdminQuestion[]): OwnChapter[] {
-  const chapters = new Map<string, OwnChapter>();
-  for (const q of all.filter(canSolve).map(toQuestion)) {
-    const chapter = chapters.get(q.chapter.slug) ?? { ...q.chapter, subject: q.subject.slug, questions: [] };
-    chapter.questions.push(q);
-    chapters.set(q.chapter.slug, chapter);
+/** Ecranul unei cărți sau al unui capitol din ea, în pagina contului. */
+export const bookHash = (document: string) => `#rezolva/${document}`;
+
+/** `asked` este numele din cont, cu care se cer grilele capitolului. */
+export type OwnChapter = Chapter & { subject: string; asked: string | null };
+/** Capitolele unei cărți, în ordinea din ea. */
+export const chaptersOf = (shelf: ShelfRow[], document: string): OwnChapter[] =>
+  shelf.filter((r) => r.document_id === document).map((r) => ({ ...chapterOf(r.chapter), ids: r.ids, subject: subjectOf(r.subject).slug, asked: r.chapter }));
+
+/** Materiile de pe pagina principală: grilele tale iau locul celor publice de la aceeași materie. */
+export function withOwn(subjects: Subject[], shelf: ShelfRow[]): Subject[] {
+  const books = new Map<string, Subject>();
+  for (const r of shelf) {
+    const key = `${r.document_id} ${r.subject}`, href = `/admin/${bookHash(r.document_id)}`, chapter = chapterOf(r.chapter);
+    const book = books.get(key) ?? { ...subjectOf(r.subject), href, chapters: [], total: 0 };
+    book.chapters.push({ ...chapter, ids: r.ids, href: `${href}/${chapter.slug}` });
+    book.total += r.ids.length;
+    books.set(key, book);
   }
-  return [...chapters.values()];
+  const own = [...books.values()];
+  return [...subjects.flatMap((s) => { const mine = own.filter((b) => b.slug === s.slug); return mine.length ? mine : [s]; }), ...own.filter((b) => !subjects.some((s) => s.slug === b.slug))];
 }

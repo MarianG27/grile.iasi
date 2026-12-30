@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answered, button, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, to, withBrowser, type Page } from './helpers';
+import { answered, button, copied, link, open, pathOf, pick, PHONE, QUESTIONS, ready, saved, see, title, to, withBrowser, type Page } from './helpers';
 
 withBrowser();
 const q4 = QUESTIONS[3];
@@ -8,17 +8,14 @@ const step = (page: Page, n: number) => page.getByRole('button', { name: new Reg
 const status = (page: Page) => page.getByRole('status').innerText();
 
 describe('verificarea unui răspuns', () => {
-  it('răspuns greșit: arată varianta corectă, explicația și de ce nu este bună alegerea', async () => {
+  it('răspuns greșit: arată varianta corectă și alegerea ta', async () => {
     const page = await open('/rezolva/?grila=bio-004');
     expect(await title(page)).toBe(q4.stem);
-    await see(page, 'Explicația apare aici după ce verifici răspunsul.');
+    await see(page, 'Răspunsul corect apare aici după ce verifici.');
     await pick(page, 'D');
-    expect(await page.getByText(q4.explanation).count()).toBe(0);
     await button(page, 'Verifică').click();
     await page.getByRole('heading', { name: 'Corect este B' }).waitFor();
-    await see(page, q4.explanation);
-    await page.getByRole('heading', { name: 'De ce nu D' }).waitFor();
-    await see(page, q4.options[3].why!);
+    expect(await page.locator('[data-answer]').innerText()).toMatch(/Corect este B\s+tubul contort proximal/);
     expect(await row(page, 'B').innerText()).toContain('corect');
     expect(await row(page, 'D').innerText()).toContain('alegerea ta');
     expect(await page.locator('main input:enabled').count()).toBe(0);
@@ -26,17 +23,31 @@ describe('verificarea unui răspuns', () => {
     expect((await saved(page)).answers).toEqual({ 'bio-004': { chosen: 'D', correct: false } });
     expect(await step(page, 4).getAttribute('aria-label')).toBe('Grila 4, răspuns greșit');
   });
-  it('răspuns corect: explicația și, la cerere, de ce nu celelalte', async () => {
+  it('grila se copiază cu răspunsul tău, cel corect și rugămintea de a fi explicată, dar abia după verificare', async () => {
     const page = await open('/rezolva/?grila=bio-004');
+    await pick(page, 'D');
+    expect(await button(page, 'Copiază grila').count()).toBe(0);
+    await button(page, 'Verifică').click();
+    await see(page, 'O lipești în ChatGPT sau în alt AI, ca să-ți explice de ce.');
+    await button(page, 'Copiază grila').click();
+    await button(page, 'Grila este copiată').waitFor();
+    await see(page, 'Acum lipește-o în ChatGPT sau în alt AI.');
+    expect(await copied(page)).toBe(['Grilă de biologie, capitolul „Sistemul urinar”:', '', q4.stem, '', ...q4.options.map((o) => `${o.label}. ${o.text}`), '', 'Răspunsul meu: D', 'Răspunsul corect: B', '', 'Explică grila: de ce este corect B și de ce nu sunt corecte celelalte variante.'].join('\n'));
+    // La grila următoare butonul este iar gata de copiat.
+    await step(page, 1).click();
     await pick(page, 'B');
     await button(page, 'Verifică').click();
     await page.getByRole('heading', { name: 'Corect.' }).waitFor();
-    expect(await page.getByRole('heading', { name: /^De ce nu/ }).count()).toBe(0);
-    await button(page, 'Vezi de ce nu celelalte').click();
-    expect(await page.getByRole('heading', { name: /^De ce nu/ }).allInnerTexts()).toEqual(['De ce nu A', 'De ce nu C', 'De ce nu D', 'De ce nu E']);
-    await button(page, 'Ascunde celelalte variante').click();
-    expect(await page.getByRole('heading', { name: /^De ce nu/ }).count()).toBe(0);
-    expect((await saved(page)).answers['bio-004']).toEqual({ chosen: 'B', correct: true });
+    await button(page, 'Copiază grila').click();
+    expect(await copied(page)).toContain('Răspunsul meu: B\nRăspunsul corect: B');
+  });
+  it('dacă browserul nu permite copierea, o spune', async () => {
+    const page = await open('/rezolva/?grila=bio-001');
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
+    await pick(page, 'B');
+    await button(page, 'Verifică').click();
+    await button(page, 'Copiază grila').click();
+    await see(page, 'Browserul nu a permis copierea. Încearcă din nou.');
   });
   it('fără o variantă aleasă nu verifică nimic, ci spune ce lipsește', async () => {
     const page = await open('/rezolva/?grila=bio-001');
@@ -221,7 +232,7 @@ describe('numai din tastatură', () => {
 });
 
 describe('pe telefon', () => {
-  it('atingi varianta, apoi butonul de jos, iar explicația vine în vedere', async () => {
+  it('atingi varianta, apoi butonul de jos, iar răspunsul corect și butonul de copiat vin în vedere', async () => {
     const page = await open('/rezolva/?grila=fiz-003', PHONE);
     const bar = page.locator('[data-bar]');
     await button(page, 'Verifică').tap();
@@ -230,7 +241,7 @@ describe('pe telefon', () => {
     await button(page, 'Verifică').tap();
     await page.getByRole('heading', { name: 'Corect este D' }).waitFor();
     await page.waitForFunction(() => {
-      const note = document.querySelector('[data-answer]')!.getBoundingClientRect();
+      const note = document.querySelector('aside > div')!.getBoundingClientRect();
       return note.top >= 0 && note.bottom <= document.querySelector('[data-bar]')!.getBoundingClientRect().top;
     });
     await button(page, 'Continuă').tap();

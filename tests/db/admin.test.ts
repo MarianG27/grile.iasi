@@ -78,6 +78,33 @@ describe('o carte doar pentru mine', () => {
   });
 });
 
+describe('raftul de pe pagina principală', () => {
+  it('are doar grilele gata de rezolvat, pe capitole, în ordinea din carte', async () => {
+    const own = await addDocument('privat');
+    const add = async (page: number, number: number | null, chapter: string, change: Record<string, unknown> = {}) => {
+      const id = await addQuestion(own, { chapter });
+      const set = { first_page: page, last_page: page, number, answer_source: 'document', ...change }, names = Object.keys(set);
+      await as(admin, `update questions set ${names.map((n, i) => `${n} = $${i + 2}`).join(', ')} where id = $1`, [id, ...Object.values(set)]);
+      return id;
+    };
+    const second = await add(2, 1, 'Sângele'), last = await add(3, null, 'Țesuturile'), first = await add(1, 2, 'Țesuturile'), third = await add(2, 2, 'Sângele');
+    // Acestea mai au ceva de lămurit: răspuns propus de AI, avertisment, fără răspuns, respinsă.
+    const waiting = [await add(1, 3, 'Sângele', { answer_source: 'ai' }), await add(1, 4, 'Sângele', { warnings: ['Vezi cartea.'] }), await add(1, 5, 'Sângele', { answer: null, answer_source: null }), await add(1, 6, 'Sângele', { status: 'respinsa' })];
+    const shelf = (user: string | null) => as<{ chapter: string; ids: string[] }>(user, 'select chapter, ids from shelf where document_id = $1 order by place', [own]);
+    expect(await shelf(admin)).toEqual([{ chapter: 'Țesuturile', ids: [first, last] }, { chapter: 'Sângele', ids: [second, third] }]);
+    // Aprobat de tine, răspunsul propus de AI intră și el.
+    await approve(waiting[0]);
+    expect((await shelf(admin)).find((r) => r.chapter === 'Sângele')!.ids).toEqual([waiting[0], second, third]);
+    expect(await shelf(other)).toEqual([]);
+    expect(await refused(shelf(null))).toMatch(/permission denied/);
+  });
+  it('un desen poate fi doar o imagine mică', async () => {
+    const id = await addQuestion(await addDocument('privat')), draw = (figure: string) => refused(as(admin, 'update questions set figure = $2 where id = $1', [id, figure]));
+    expect(await draw('data:image/png;base64,iVBORw0KGgo=')).toBe('a reușit');
+    for (const bad of ['https://alt-site.example/poza.png', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', `data:image/png;base64,${'A'.repeat(200_000)}`]) expect(await draw(bad)).toMatch(/questions_figure_check/);
+  });
+});
+
 describe('publicarea', () => {
   const publish = (codes: Record<string, string>) => db.server('select mark_published($1)', [codes]);
   const waiting = async (document: string) => (await as<{ to_publish: number; published: number }>(admin, 'select to_publish, published from document_progress where id = $1', [document]))[0];

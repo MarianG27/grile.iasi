@@ -24,7 +24,12 @@ describe('publicarea', () => {
     expect(out.files.biologie.capitole.find((c) => c.adresa === 'sistemul-urinar')!.grile.map((g) => g.id)).toEqual(['bio-004', 'bio-006']);
     // Site-ul o citește corect și nu o prezintă ca demonstrativă.
     const q = readSubject(out.files.biologie).find((g) => g.id === 'bio-005')!;
-    expect([q.correct, q.demo, q.options.map((o) => o.why === null)]).toEqual(['B', false, [false, true, false, false, false]]);
+    expect([q.correct, q.demo, q.figure]).toEqual(['B', false, null]);
+    expect(out.files.biologie.capitole.flatMap((c) => c.grile).find((g) => g.id === 'bio-005')!.variante.map((v) => v.deCe === undefined)).toEqual([false, true, false, false, false]);
+  });
+  it('desenul unei grile merge odată cu ea', () => {
+    const figure = 'data:image/png;base64,iVBORw0KGgo=', out = buildContent(files(), [approved('x', { figure })], []);
+    expect(readSubject(out.files.biologie).find((g) => g.id === 'bio-005')!.figure).toBe(figure);
   });
   it('o corectură păstrează codul și locul, iar o grilă retrasă dispare, fără ca alta să-i ia codul', () => {
     const first = buildContent(files(), [approved('x'), approved('y'), approved('z')], []);

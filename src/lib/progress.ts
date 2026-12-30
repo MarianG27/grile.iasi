@@ -21,7 +21,7 @@ export function parseProgress(text: string | null): Progress {
     const data = JSON.parse(text ?? '') as Partial<Progress> | null;
     const answers = Object.fromEntries(Object.entries(data?.answers ?? {}).filter(([, a]) => typeof a?.chosen === 'string' && typeof a.correct === 'boolean'));
     const r = data?.resume;
-    return { answers, resume: r && [r.id, r.href, r.where, r.stem].every((v) => typeof v === 'string') && r.href.startsWith('/rezolva') ? r : null };
+    return { answers, resume: r && [r.id, r.href, r.where, r.stem].every((v) => typeof v === 'string') && /^\/(admin\/#)?rezolva\//.test(r.href) ? r : null };
   } catch { return EMPTY; }
 }
 function read(): Progress {

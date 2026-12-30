@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { questionText } from '@/components/player/question-text';
 import { parseRich, plainText, shorten, typeset } from '@/components/rich-text';
+import { chaptersOf, withOwn } from '@/lib/admin/own';
 import { getNext, getPage, getPaths, getSet, getSubjects, groupSubjects, PAGE_SIZE, parsePath } from '@/lib/content';
 import { ALL, listHref, solveHref } from '@/lib/links';
 import { count, fraction, LABELS, questionCount, redoLabel, resultText, SET_LIMIT, stepWindow, type Question } from '@/lib/model';
@@ -8,8 +10,8 @@ import { splitStem } from '@/lib/stem';
 
 /** Două mii de grile inventate de test, în 40 de capitole. Nu ajung niciodată pe site. */
 const many: Question[] = Array.from({ length: 2000 }, (_, i) => ({
-  id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, explanation: '', demo: false, source: null, correct: LABELS[i % 5],
-  options: LABELS.map((label) => ({ label, text: label, why: null })),
+  id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, figure: null, demo: false, source: null, correct: LABELS[i % 5],
+  options: LABELS.map((label) => ({ label, text: label })),
   subject: { slug: `m${i % 3}`, name: `Materia ${i % 3}` }, chapter: { slug: `c${i % 40}`, name: `Capitolul ${i % 40}` },
 }));
 
@@ -19,11 +21,17 @@ describe('textele', () => {
     expect(plainText('H~2~O')).toBe('H2O');
     expect(parseRich('fără semne')).toEqual([{ kind: 'text', text: 'fără semne' }]);
   });
+  it('scrie fracțiile una sub alta, iar într-o etichetă, în cuvinte', () => {
+    expect(parseRich('I = {E~1~|R + r}')).toEqual([{ kind: 'text', text: 'I = ' }, { kind: 'frac', top: [{ kind: 'text', text: 'E' }, { kind: 'sub', text: '1' }], bottom: [{ kind: 'text', text: 'R + r' }] }]);
+    expect(plainText('I = {E~1~|R + r}')).toBe('I = E1 supra R + r');
+    for (const plain of ['mulțimea {1, 2}', '|x| și {y}']) expect(plainText(plain)).toBe(plain);
+  });
   it('scurtează un enunț lung la un cuvânt întreg, fără să strice formulele', () => {
     expect(shorten('scurt')).toBe('scurt');
     expect(shorten('Se dau, în ordine: H~2~O și CO~2~', 28)).toBe('Se dau, în ordine: H~2~O și…');
     expect(shorten('Se dau, în ordine: H~2~O', 21)).toBe('Se dau, în ordine…');
     expect(shorten('a '.repeat(200)).length).toBeLessThanOrEqual(141);
+    expect(shorten('Curentul este I = {E~1~ + E~2~|R + r} în circuit', 30)).toBe('Curentul este I…');
   });
   it('pune fiecare afirmație din enunț pe rândul ei', () => {
     expect(splitStem('Alegeți afirmațiile CORECTE: 1. prima; 2. 70-75% din a doua; 3. a treia')).toEqual({ lead: 'Alegeți afirmațiile CORECTE:', lists: [[{ mark: '1.', text: 'prima' }, { mark: '2.', text: '70-75% din a doua' }, { mark: '3.', text: 'a treia' }]] });
@@ -125,6 +133,8 @@ describe('progresul salvat', () => {
   it('se citește înapoi', () => {
     const saved = { answers: { 'bio-001': { chosen: 'B', correct: true } }, resume };
     expect(parseProgress(JSON.stringify(saved))).toEqual(saved);
+    const own = { answers: {}, resume: { ...resume, href: '/admin/#rezolva/carte/sangele' } };
+    expect(parseProgress(JSON.stringify(own))).toEqual(own);
   });
   it('datele stricate înseamnă progres gol, nu o eroare', () => {
     for (const text of [null, '', 'null', '5', '[]', '{', '{"answers":null}', '{"answers":{"x":null}}', '{"answers":{"x":{"chosen":1}}}', '{"resume":5}', '{"resume":{"id":1}}']) expect(parseProgress(text)).toEqual({ answers: {}, resume: null });
@@ -132,8 +142,32 @@ describe('progresul salvat', () => {
   it('nu urmează un link salvat către alt site', () => {
     expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'https://alt-site.example' } })).resume).toBeNull();
     expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'javascript:alert(1)' } })).resume).toBeNull();
+    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: '//alt-site.example/rezolva/' } })).resume).toBeNull();
   });
   it('numără doar grilele cerute', () => {
     expect(scoreOf(['a', 'b', 'c'], { a: { chosen: 'A', correct: true }, b: { chosen: 'A', correct: false }, z: { chosen: 'A', correct: true } })).toEqual({ solved: 2, correct: 1, wrong: 1 });
   });
+});
+
+describe('grilele din cont', () => {
+  const row = (document_id: string, subject: string | null, chapter: string | null, ids: string[]) => ({ document_id, title: `Cartea ${document_id}`, subject, chapter, ids });
+  const shelf = [row('a', 'Biologie', 'Sângele', ['1', '2']), row('a', 'Biologie', null, ['3']), row('b', 'Fizică', 'Termodinamică', ['4']), row('c', 'Biologie', 'Sângele', ['5'])];
+  it('iau locul celor publice de la aceeași materie, iar restul rămâne', () => {
+    const shown = withOwn(getSubjects(), shelf);
+    expect(shown.map((s) => [s.slug, s.total, s.href ?? null])).toEqual([['biologie', 3, '/admin/#rezolva/a'], ['biologie', 1, '/admin/#rezolva/c'], ['chimie-organica', 3, null], ['fizica', 1, '/admin/#rezolva/b']]);
+    expect(shown[0].chapters).toEqual([{ slug: 'sangele', name: 'Sângele', ids: ['1', '2'], href: '/admin/#rezolva/a/sangele' }, { slug: 'fara-capitol', name: 'Fără capitol', ids: ['3'], href: '/admin/#rezolva/a/fara-capitol' }]);
+    expect(withOwn(getSubjects(), [])).toEqual(getSubjects());
+    expect(withOwn([], [row('d', null, null, ['6'])]).map((s) => s.name)).toEqual(['Grile']);
+  });
+  it('capitolele unei cărți păstrează numele din cont, cu care se cer grilele', () => {
+    expect(chaptersOf(shelf, 'a').map((c) => [c.slug, c.subject, c.asked])).toEqual([['sangele', 'biologie', 'Sângele'], ['fara-capitol', 'biologie', null]]);
+  });
+});
+
+describe('grila copiată', () => {
+  const q: Question = { ...many[0], subject: { slug: 'fizica', name: 'Fizică' }, chapter: { slug: 'curent-continuu', name: 'Curent continuu' }, correct: 'B', stem: 'Alegeți relațiile corecte: 1. I = {U|R}; 2. ρ = 10^-3^ Ω; 3. S = 2 cm^2^', options: ['{E~1~|R + r}', 'R~1~I^2^', 'x^a^', '5 V', 'niciuna'].map((text, i) => ({ label: LABELS[i], text })) };
+  it('are enunțul, variantele, ambele răspunsuri și rugămintea de a o explica', () => {
+    expect(questionText(q, 'D')).toBe(['Grilă de fizică, capitolul „Curent continuu”:', '', 'Alegeți relațiile corecte:', '1. I = U/R', '2. ρ = 10⁻³ Ω', '3. S = 2 cm²', '', 'A. E1/(R + r)', 'B. R1I²', 'C. x^(a)', 'D. 5 V', 'E. niciuna', '', 'Răspunsul meu: D', 'Răspunsul corect: B', '', 'Explică grila: de ce este corect B și de ce nu sunt corecte celelalte variante.'].join('\n'));
+  });
+  it('spune când grila are și un desen, pe care textul nu îl poate arăta', () => { expect(questionText({ ...q, figure: 'data:image/png;base64,AA==' }, 'B')).toContain('(Grila are și un desen. Dacă ai nevoie de el, cere-mi-l.)'); });
 });

@@ -3,20 +3,20 @@ import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { SiteNav } from '@/components/site-nav';
 import { getSources } from '@/lib/content';
-import { STORAGE_KEY } from '@/lib/storage-key';
+import { SHELF_KEY, STORAGE_KEY } from '@/lib/storage-key';
 import { fontVariables } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Grile Iași: admiterea la Medicină, UMF Iași', template: '%s · Grile Iași' },
-  description: 'Grile de biologie, chimie organică și fizică pentru admiterea la Medicină la Iași. Răspunzi, verifici și afli pe loc de ce.',
+  description: 'Grile de biologie, chimie organică și fizică pentru admiterea la Medicină la Iași. Răspunzi, verifici și vezi pe loc răspunsul corect.',
   // Numele scurt de sub iconiță, când site-ul este salvat pe ecranul unui iPhone.
   appleWebApp: { title: 'Grile Iași' },
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
 
-/** Rulează înainte de prima desenare. Un elev cu progres sau cu o grilă cerută în adresă nu vede o clipă altceva: pagina așteaptă să le citească. */
-const waiting = `try{if(/[?&]grila=/.test(location.search)||localStorage.getItem('${STORAGE_KEY}'))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
+/** Rulează înainte de prima desenare. Un elev cu progres, cu grile în cont sau cu o grilă cerută în adresă nu vede o clipă altceva: pagina așteaptă să le citească. */
+const waiting = `try{if(/[?&]grila=/.test(location.search)||localStorage.getItem('${STORAGE_KEY}')||localStorage.getItem('${SHELF_KEY}'))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const sources = getSources();

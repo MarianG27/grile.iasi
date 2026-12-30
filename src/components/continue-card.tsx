@@ -1,6 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { withOwn } from '@/lib/admin/own';
+import { useShelf } from '@/lib/admin/shelf';
 import { ALL, solveHref } from '@/lib/links';
 import type { Subject } from '@/lib/model';
 import { formatNumber, fraction, questionCount, redoLabel, tally } from '@/lib/model';
@@ -11,22 +13,26 @@ import { SubjectIcon } from './icons';
 import { RichText, shorten } from './rich-text';
 
 /** Pe prima pagină: de unde începi, unde ai rămas sau ce ai de reluat. */
-export function ContinueCard({ subjects, first }: { subjects: Subject[]; first: { id: string; stem: string } }) {
+export function ContinueCard({ subjects: open, first }: { subjects: Subject[]; first: { id: string; stem: string } }) {
   const ready = useReady();
   const router = useRouter();
   const { answers, resume } = useProgress();
+  const subjects = withOwn(open, useShelf());
   const chapters = subjects.flatMap((s) => s.chapters.map((c) => ({ ...c, subject: s })));
   const ids = chapters.flatMap((c) => c.ids);
   const score = scoreOf(ids, answers);
   const badge = score.solved ? { value: fraction(score.solved, ids.length), label: score.solved === 1 && ids.length > 99 ? 'rezolvată' : 'rezolvate' }
     : { value: formatNumber(ids.length), label: questionCount(ids.length).replace(/^\S+ /, '') };
-  const subjectOf = (id: string) => chapters.find((c) => c.ids.includes(id))?.subject.slug ?? '';
+  const chapterOf = (id: string) => chapters.find((c) => c.ids.includes(id))!;
+  const own = subjects.some((s) => s.href), here = resume && ids.includes(resume.id) ? resume : null;
+  /** Toate grilele la rând. Când unele sunt din cont, fiecare se deschide în capitolul ei. */
+  const hrefOf = (id: string) => { const c = chapterOf(id); return c.href ?? (own ? solveHref({ subject: c.subject.slug, chapter: c.slug }, c.ids.indexOf(id), id) : solveHref(ALL, ids.indexOf(id), id)); };
   const next = chapters.find((c) => c.ids.some((id) => !answers[id]));
-  const restart = (gone: string[]) => { forgetAnswers(gone); router.push(solveHref(ALL, ids.indexOf(gone[0]), gone[0])); };
+  const restart = (gone: string[]) => { forgetAnswers(gone); router.push(hrefOf(gone[0])); };
 
-  const content = !score.solved && !resume ? { subject: subjectOf(first.id), where: 'Prima grilă', title: first.stem, action: <LinkButton href={solveHref(ALL, 0, first.id)}>Începe</LinkButton> }
-    : resume && ids.includes(resume.id) && !answers[resume.id] ? { subject: subjectOf(resume.id), where: resume.where, title: resume.stem, action: <LinkButton href={resume.href}>Continuă</LinkButton> }
-    : next ? { subject: next.subject.slug, where: `Urmează ${next.subject.name}`, title: next.name, action: <LinkButton href={solveHref({ subject: next.subject.slug, chapter: next.slug }, next.ids.findIndex((id) => !answers[id]))}>Continuă</LinkButton> }
+  const content = !own && !score.solved && !here ? { subject: chapterOf(first.id).subject.slug, where: 'Prima grilă', title: first.stem, action: <LinkButton href={hrefOf(first.id)}>Începe</LinkButton> }
+    : here && !answers[here.id] ? { subject: chapterOf(here.id).subject.slug, where: here.where, title: here.stem, action: <LinkButton href={here.href}>Continuă</LinkButton> }
+    : next ? { subject: next.subject.slug, where: score.solved ? `Urmează ${next.subject.name}` : `Începi cu ${next.subject.name}`, title: next.name, action: <LinkButton href={next.href ?? solveHref({ subject: next.subject.slug, chapter: next.slug }, next.ids.findIndex((id) => !answers[id]))}>{score.solved ? 'Continuă' : 'Începe'}</LinkButton> }
     : score.wrong ? { subject: '', where: 'Ai răspuns la toate', title: tally(score), action: <Button onClick={() => restart(ids.filter((id) => !answers[id].correct))}>{redoLabel(score.wrong)}</Button> }
     : { subject: '', where: 'Ai răspuns la toate', title: 'Toate sunt corecte.', action: <Button onClick={() => restart(ids)}>Ia-le de la capăt</Button> };
 

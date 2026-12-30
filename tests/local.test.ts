@@ -25,7 +25,7 @@ describe('culegerile de pe calculator', () => {
       writeFileSync(path.join(folder, 'carte.json'), JSON.stringify({ materie: 'Biologie', adresa: 'biologie', sursa: '„O carte”', capitole: [{ nume: 'Sângele', adresa: 'sangele', grile: [{ id: 'umf-0001', enunt: 'x:', variante: [{ text: 'a' }, { text: 'b' }], corect: 'B', explicatie: '', loc: 'cap. 14, grila 1' }] }] }));
       expect(readLocal(folder)).toEqual([]);
       vi.stubEnv('DOAR_PUBLIC', '');
-      expect(readLocal(folder).flatMap(readSubject)).toMatchObject([{ id: 'umf-0001', correct: 'B', explanation: '', demo: false, source: '„O carte”, cap. 14, grila 1', chapter: { slug: 'sangele' } }]);
+      expect(readLocal(folder).flatMap(readSubject)).toMatchObject([{ id: 'umf-0001', correct: 'B', figure: null, demo: false, source: '„O carte”, cap. 14, grila 1', chapter: { slug: 'sangele' } }]);
       expect(readLocal(path.join(folder, 'nu-exista'))).toEqual([]);
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });

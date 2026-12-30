@@ -2,9 +2,9 @@
 import { CATALOG, slugOf } from './catalog.ts';
 import { LETTERS, type Letter } from './read.ts';
 
-type ContentQuestion = { id: string; demonstrativa?: boolean; enunt: string; variante: { text: string; deCe?: string }[]; corect: string; explicatie: string };
+type ContentQuestion = { id: string; demonstrativa?: boolean; enunt: string; desen?: string; variante: { text: string; deCe?: string }[]; corect: string; explicatie: string };
 export type ContentFile = { materie: string; adresa: string; capitole: { nume: string; adresa: string; grile: ContentQuestion[] }[] };
-export type Approved = { id: string; public_id: string | null; subject: string; chapter: string; stem: string; options: string[]; answer: Letter; explanation: string; why: Partial<Record<Letter, string>> };
+export type Approved = { id: string; public_id: string | null; subject: string; chapter: string; stem: string; options: string[]; answer: Letter; explanation: string; why: Partial<Record<Letter, string>>; figure?: string | null };
 
 /**
  * `files` sunt fișierele de acum, după adresa materiei. `approved` sunt toate grilele care trebuie să fie pe site din administrare.
@@ -32,7 +32,7 @@ export function buildContent(files: Record<string, ContentFile>, approved: Appro
         file.capitole.splice(before < 0 ? file.capitole.length : before, 0, chapter);
       }
       const written: ContentQuestion = {
-        id: q.code, enunt: q.stem,
+        id: q.code, enunt: q.stem, ...(q.figure && { desen: q.figure }),
         variante: q.options.map((text, i) => (LETTERS[i] === q.answer ? { text } : { text, deCe: q.why[LETTERS[i]] ?? '' })),
         corect: q.answer, explicatie: q.explanation,
       };

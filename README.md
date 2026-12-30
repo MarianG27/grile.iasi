@@ -2,7 +2,7 @@
 
 **[Deschide site-ul](https://mariang27.github.io/grile.iasi/)**
 
-Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa” Iași. Elevul alege materia sau capitolul, răspunde pe rând, verifică și află pe loc de ce.
+Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa” Iași. Elevul alege materia sau capitolul, răspunde pe rând și vede pe loc răspunsul corect. Cu „Copiază grila” o poate lipi într-un AI, ca să i-o explice.
 
 Merge direct în browser, pe telefon, tabletă și calculator. Nu trebuie instalat nimic și nu trebuie cont: progresul se salvează în browserul fiecărui elev.
 
@@ -29,8 +29,9 @@ Grilele stau în `content/`, câte un fișier pentru fiecare materie. Adaugi o g
 ```
 
 - `id` este unic și nu se schimbă, pentru că progresul elevilor este legat de el.
-- Fiecare variantă greșită are `deCe`. Cea corectă nu, pentru că are `explicatie`.
-- Indicii se scriu `H~2~O`, iar exponenții `Cu^2+^`.
+- Fiecare variantă greșită are `deCe`. Cea corectă nu, pentru că are `explicatie`. Site-ul nu le arată deocamdată.
+- Indicii se scriu `H~2~O`, exponenții `Cu^2+^`, iar fracțiile `{U|R}`.
+- Un desen se pune la `desen`, ca imagine mică scrisă în text: `data:image/png;base64,…`.
 - Grilele demonstrative au în plus `"demonstrativa": true`.
 - Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`. Culoarea ei se alege în `src/app/globals.css`, iar iconița în `src/components/icons.tsx`.
 
@@ -42,7 +43,7 @@ Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culeger
 
 La `/admin`, administratorul încarcă un test sau o carte, ca PDF sau poze. AI-ul scoate grilele, le pune pe materii și capitole și propune răspunsul corect. Administratorul le compară cu pagina originală, le corectează, le aprobă și apasă „Publică pe site”.
 
-Cu „Rezolvă”, administratorul lucrează din contul lui grilele unei cărți, pe capitole, ca pe site. Cele dintr-un document „Doar pentru mine” nu ajung niciodată publice.
+Cu „Rezolvă”, administratorul lucrează din contul lui grilele unei cărți, pe capitole, ca pe site. Cât este intrat în cont, le găsește și pe pagina principală, în locul celor publice de la aceeași materie. Ceilalți vizitatori nu le văd, iar cele dintr-un document „Doar pentru mine” nu ajung niciodată publice.
 
 - Contul, paginile și grilele neverificate stau într-un proiect Supabase, vizibile doar administratorului. Regulile sunt în `supabase/migrations/`.
 - Cheile Groq și GitHub stau numai în Supabase, la **Edge Functions → Secrets**: `GROQ_API_KEY` și `GITHUB_TOKEN_SITE`.

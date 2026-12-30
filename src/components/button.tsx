@@ -8,6 +8,7 @@ const kinds = {
   /** Pe fundal verde. */
   sun: 'h-11 rounded-control bg-choice px-5.5 text-ink hover:bg-[#ffdc66]',
   outline: 'h-11 rounded-control border-[1.5px] border-paper/70 px-5.5 text-paper hover:border-paper',
+  plain: 'h-11 rounded-control border-[1.5px] border-line bg-paper px-5.5 text-subject-ink hover:border-subject-ink',
   round: 'size-11 rounded-full border-[1.5px] border-line bg-paper text-subject-ink hover:border-subject-ink disabled:text-line disabled:hover:border-line',
   text: 'min-h-8 rounded-control text-small text-brand-ink underline-offset-4 hover:underline pointer-coarse:min-h-11',
 };

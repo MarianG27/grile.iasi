@@ -12,6 +12,7 @@ const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url
 const token = (user: string) => `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.semnatura`;
 const RPC_ARGS: Record<string, string[]> = { claim_questions: ['amount'], save_page: ['page', 'content', 'finished'], page_failed: ['page', 'message', 'retry_seconds', 'busy'], read_pages: ['document'], add_questions: ['document', 'drafts'], save_answers: ['answers'], questions_failed: ['ids', 'message', 'retry_seconds', 'busy'] };
 const OPERATORS: Record<string, string> = { eq: '=', neq: '<>', gt: '>' };
+const VALUES: Record<string, unknown> = { true: true, false: false };
 
 /** Poza dintr-un formular trimis de browser. */
 function unpack(raw: Buffer): Buffer {
@@ -33,7 +34,7 @@ export async function fakeSupabase(ask: Ask) {
   async function rest(user: string | null, table: string, params: URLSearchParams, method: string, body: unknown, single: boolean) {
     const values: unknown[] = [];
     const add = (v: unknown) => `$${values.push(v)}`;
-    const where = [...params].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)).map(([k, v]) => { const [, op, value] = /^(\w+)\.(.*)$/s.exec(v)!; return `${k} ${OPERATORS[op]} ${add(value)}`; });
+    const where = [...params].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)).map(([k, v]) => { const [, op, value] = /^(\w+)\.(.*)$/s.exec(v)!; return op === 'is' ? `${k} is null` : `${k} ${OPERATORS[op]} ${add(VALUES[value] ?? value)}`; });
     const filter = where.length ? ` where ${where.join(' and ')}` : '';
     const columns = params.get('select') ?? '*';
     const row = (Array.isArray(body) ? body[0] : body) as Record<string, unknown> | null;

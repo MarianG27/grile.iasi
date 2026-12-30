@@ -10,7 +10,7 @@ import { LABELS, SET_LIMIT, type Filter, type Label, type Question, type Subject
 
 type RawFile = {
   materie: string; adresa: string; sursa?: string;
-  capitole: { nume: string; adresa: string; grile: { id: string; demonstrativa?: boolean; enunt: string; variante: { text: string; deCe?: string }[]; corect: string; explicatie: string; loc?: string }[] }[];
+  capitole: { nume: string; adresa: string; grile: { id: string; demonstrativa?: boolean; enunt: string; desen?: string; variante: { text: string }[]; corect: string; loc?: string }[] }[];
 };
 
 const ORDER = ['biologie', 'chimie-organica', 'fizica'];
@@ -21,9 +21,9 @@ export function readSubject(file: RawFile): Question[] {
   return file.capitole.flatMap((c) => c.grile.map((g) => ({
     id: g.id,
     stem: g.enunt,
-    options: g.variante.map((v, i) => ({ label: LABELS[i], text: v.text, why: v.deCe ?? null })),
+    figure: g.desen ?? null,
+    options: g.variante.map((v, i) => ({ label: LABELS[i], text: v.text })),
     correct: g.corect as Label,
-    explanation: g.explicatie,
     demo: g.demonstrativa ?? false,
     source: file.sursa ? `${file.sursa}${g.loc ? `, ${g.loc}` : ''}` : null,
     subject,

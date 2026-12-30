@@ -27,6 +27,8 @@ export const to = (at: string) => inject('baseUrl') + at;
 export async function open(at = '/', { saved, ...options }: BrowserContextOptions & { saved?: Progress | string } = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
   if (saved) await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]);
+  // Ce se copiază rămâne în pagină: testele nu ating clipboardul calculatorului pe care rulează.
+  await context.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } }); });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -50,6 +52,7 @@ export const answered = (ids: string[], wrong: string[] = []): Progress => ({
 });
 export const saved = (page: Page): Promise<Progress> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{"answers":{},"resume":null}'), STORAGE_KEY);
 
+export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? null);
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).locator('visible=true');
 export const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true');
 export const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
