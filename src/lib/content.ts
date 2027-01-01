@@ -5,8 +5,9 @@ import path from 'node:path';
 import biologie from '@content/biologie.json';
 import chimie from '@content/chimie-organica.json';
 import fizica from '@content/fizica.json';
-import { ALL, listHref, solveHref } from './links';
-import { LABELS, SET_LIMIT, type Filter, type Label, type Question, type Subject } from './model';
+import { buildExams } from './exam';
+import { listHref, solveHref } from './links';
+import { count, LABELS, questionCount, SET_LIMIT, type Filter, type Label, type Question, type Subject } from './model';
 
 type RawFile = {
   materie: string; adresa: string; sursa?: string;
@@ -78,15 +79,7 @@ function selectQuestions(questions: Question[], filter: Filter): Question[] {
   return questions.filter((q) => (!filter.subject || q.subject.slug === filter.subject) && (!filter.chapter || q.chapter.slug === filter.chapter));
 }
 
-/** O pagină din listă, plus numărul total de grile din filtru. */
-export const PAGE_SIZE = 20;
-export function getPage(filter: Filter, page = 1, all = QUESTIONS) {
-  const found = selectQuestions(all, filter);
-  const start = (page - 1) * PAGE_SIZE;
-  return { items: found.slice(start, start + PAGE_SIZE), start, total: found.length, pages: Math.ceil(found.length / PAGE_SIZE) };
-}
-
-/** Un set de rezolvat, la fel, dar cu mai multe grile odată. */
+/** Un set de rezolvat: grilele unui capitol, cel mult o sută odată. */
 export type QuestionSet = { questions: Question[]; offset: number; total: number };
 export function getSet(filter: Filter, page = 1, all = QUESTIONS): QuestionSet {
   const found = selectQuestions(all, filter);
@@ -94,25 +87,32 @@ export function getSet(filter: Filter, page = 1, all = QUESTIONS): QuestionSet {
   return { questions: found.slice(offset, offset + SET_LIMIT), offset, total: found.length };
 }
 
-/** Ce urmează după un set terminat: restul grilelor din filtru, capitolul următor sau lista. */
+/** Ce urmează după un set terminat: restul grilelor din capitol, capitolul următor sau alegerea altuia. */
 export type NextStep = { href: string; label: string };
 export function getNext(filter: Filter, set: QuestionSet, subjects = SUBJECTS): NextStep {
   const after = set.offset + set.questions.length;
   if (after < set.total) return { href: solveHref(filter, after), label: 'Următoarele grile' };
   const chapters = subjects.find((s) => s.slug === filter.subject)?.chapters ?? [];
-  const at = chapters.findIndex((c) => c.slug === filter.chapter);
-  const chapter = at < 0 ? undefined : chapters[at + 1];
-  return chapter ? { href: solveHref({ ...filter, chapter: chapter.slug }), label: 'Capitolul următor' } : { href: listHref(ALL), label: 'Alege alte grile' };
+  const chapter = chapters[chapters.findIndex((c) => c.slug === filter.chapter) + 1];
+  return chapter ? { href: solveHref({ ...filter, chapter: chapter.slug }), label: 'Capitolul următor' } : { href: listHref({ ...filter, chapter: null }), label: 'Alege alt capitol' };
 }
 
-/** Toate paginile de pregătit: fiecare filtru, împărțit în bucăți de câte `size` grile. */
-export function getPaths(size: number, all = QUESTIONS): { cale: string[] }[] {
-  const filters: Filter[] = [ALL, ...groupSubjects(all).flatMap((s) => [{ subject: s.slug, chapter: null }, ...s.chapters.map((c) => ({ subject: s.slug, chapter: c.slug }))])];
-  return filters.flatMap((f) => {
-    const pages = Math.ceil(selectQuestions(all, f).length / size);
-    return Array.from({ length: pages }, (_, i) => ({ cale: [f.subject, f.chapter, i ? String(i + 1) : null].filter((part) => part !== null) }));
-  });
+/** Testele de admitere. Intră materiile cu grile adevărate; cele demonstrative, numai dacă nu există altele. */
+const EXAMS = buildExams(QUESTIONS.some((q) => !q.demo) ? QUESTIONS.filter((q) => !q.demo) : QUESTIONS);
+export const getExams = () => EXAMS;
+/** Ce trebuie să știe ecranele despre teste fără să aibă grilele: câte sunt, câte grile are fiecare și din ce. */
+export type ExamInfo = { total: number; size: number; about: string };
+export function getExamInfo(): ExamInfo {
+  const subjects = groupSubjects(EXAMS[0]), size = EXAMS[0].length;
+  const names = new Intl.ListFormat('ro').format(subjects.map((s) => s.name.toLowerCase())), chapters = subjects.reduce((n, s) => n + s.chapters.length, 0);
+  return { total: EXAMS.length, size, about: `${questionCount(size)} de ${names}, din toate cele ${count(chapters, 'capitol', 'capitole')}` };
 }
+
+/** Paginile de ales capitolul, apoi câte una pentru fiecare capitol. */
+export const getListPaths = (subjects = SUBJECTS): { cale: string[] }[] => [{ cale: [] }, ...subjects.flatMap((s) => [{ cale: [s.slug] }, ...s.chapters.map((c) => ({ cale: [s.slug, c.slug] }))])];
+/** Paginile de rezolvat: fiecare capitol, împărțit în seturi. */
+export const getSetPaths = (subjects = SUBJECTS): { cale: string[] }[] =>
+  subjects.flatMap((s) => s.chapters.flatMap((c) => Array.from({ length: Math.ceil(c.ids.length / SET_LIMIT) }, (_, i) => ({ cale: [s.slug, c.slug, ...(i ? [String(i + 1)] : [])] }))));
 /** Citește filtrul și pagina dintr-o adresă pregătită mai sus. Un număr la sfârșit este pagina. */
 export function parsePath(cale: string[] = []): { filter: Filter; page: number } {
   const numbered = /^\d+$/.test(cale.at(-1) ?? '');

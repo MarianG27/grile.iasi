@@ -2,7 +2,12 @@
 
 **[Deschide site-ul](https://mariang27.github.io/grile.iasi/)**
 
-Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa” Iași. Elevul alege materia sau capitolul, răspunde pe rând și vede pe loc răspunsul corect. Cu „Copiază grila” o poate lipi într-un AI, ca să i-o explice.
+Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa” Iași. Elevul lucrează în două feluri:
+
+- **Pe capitole.** Alege materia și capitolul, vede toate grilele lui pe o foaie, răspunde pe rând și află pe loc răspunsul corect.
+- **Test de admitere.** 78 de grile din toate capitolele, cu ceas: două minute de grilă, ca la examen. Scorul, greșelile și capitolele de repetat apar la sfârșit.
+
+Cu „Copiază grila” orice grilă rezolvată se poate lipi într-un AI, ca să o explice.
 
 Merge direct în browser, pe telefon, tabletă și calculator. Nu trebuie instalat nimic și nu trebuie cont: progresul se salvează în browserul fiecărui elev.
 
@@ -36,6 +41,8 @@ Grilele stau în `content/`, câte un fișier pentru fiecare materie. Adaugi o g
 - Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`. Culoarea ei se alege în `src/app/globals.css`, iar iconița în `src/components/icons.tsx`.
 
 Grilele scrise după manualul de biologie stau în `content/manual/`, câte un fișier de capitol, o grilă pe rând. În loc de explicații au pagina din manual, la `loc`, iar sursa se scrie o singură dată, la începutul fișierului.
+
+Testele de admitere se împart singure din grilele adevărate, în `src/lib/exam.ts`: fiecare are grile din toate capitolele, iar o grilă este într-un singur test. Când se adaugă grile, împărțirea se schimbă, iar `npm test` amintește să fie schimbat și numele sub care se salvează testele elevilor.
 
 Site-ul se actualizează singur: când modificarea ajunge pe GitHub, grilele sunt verificate, iar versiunea nouă apare în câteva minute. Dacă o grilă este scrisă greșit, rămâne versiunea dinainte, iar în pagina **Actions** scrie care este problema.
 
@@ -80,9 +87,9 @@ npm start
 | Folder | Ce conține |
 | --- | --- |
 | `content/` | grilele, separate de aspectul site-ului |
-| `src/lib/` | citirea grilelor, filtrele, progresul |
-| `src/app/` | paginile: acasă, listă, rezolvare |
-| `src/components/` | elementele vizuale; `player/` este modul de rezolvare |
+| `src/lib/` | citirea grilelor, progresul, regulile testului de admitere |
+| `src/app/` | paginile: acasă, capitole, rezolvare, test |
+| `src/components/` | elementele vizuale; `player/` este ecranul unei grile, `exam/` testul de admitere |
 | `supabase/` | administrarea: baza de date și funcția care citește documentele |
 | `scripts/` | pornirea site-ului și cititorul care lucrează pe calculator |
 | `content-local/` | grile din cărți cu drepturi rezervate, văzute doar pe site-ul pornit pe calculator; nu intră în Git |
@@ -100,4 +107,4 @@ Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice
 | `npm run test:db` | verifică baza de date și funcția de pe server a administrării |
 | `npm run typecheck`, `npm run lint` | verifică codul |
 
-Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`. Pe site-ul deja publicat se verifică un singur fișier odată, altfel GitHub refuză cererile o vreme: `SITE_URL=https://mariang27.github.io/grile.iasi npx vitest run --project site tests/site/solve.test.ts`.
+Alt browser pentru teste: `TEST_BROWSER=chrome npm run test:site`. Pe site-ul deja publicat se verifică un singur fișier odată, altfel GitHub refuză cererile o vreme: `SITE_URL=https://mariang27.github.io/grile.iasi npx vitest run --project complet tests/complet/solve.test.ts`.

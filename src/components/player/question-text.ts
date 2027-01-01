@@ -12,13 +12,13 @@ const write = (pieces: Piece[]): string => pieces.map((p) => {
 }).join('');
 const text = (rich: string) => write(parseRich(rich)).replaceAll('\u00a0', ' ');
 
-export function questionText(q: Question, chosen: Label): string {
+export function questionText(q: Question, chosen: Label | null): string {
   const { lead, lists, note } = splitStem(q.stem);
   return [
     `Grilă de ${q.subject.name.toLowerCase()}, capitolul „${q.chapter.name}”:`, '',
     text(lead), ...lists.flat().map((s) => `${s.mark} ${text(s.text)}`), ...(note ? [text(note)] : []), ...(q.figure ? ['(Grila are și un desen. Dacă ai nevoie de el, cere-mi-l.)'] : []), '',
     ...q.options.map((o) => `${o.label}. ${text(o.text)}`), '',
-    `Răspunsul meu: ${chosen}`, `Răspunsul corect: ${q.correct}`, '',
+    `Răspunsul meu: ${chosen ?? 'niciunul'}`, `Răspunsul corect: ${q.correct}`, '',
     `Explică grila: de ce este corect ${q.correct} și de ce nu sunt corecte celelalte variante.`,
   ].join('\n');
 }

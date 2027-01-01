@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { SiteNav } from '@/components/site-nav';
 import { getSources } from '@/lib/content';
-import { SHELF_KEY, STORAGE_KEY } from '@/lib/storage-key';
+import { EXAMS_KEY, SHELF_KEY, STORAGE_KEY } from '@/lib/storage-key';
 import { fontVariables } from './fonts';
 import './globals.css';
 
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
 
-/** Rulează înainte de prima desenare. Un elev cu progres, cu grile în cont sau cu o grilă cerută în adresă nu vede o clipă altceva: pagina așteaptă să le citească. */
-const waiting = `try{if(/[?&]grila=/.test(location.search)||localStorage.getItem('${STORAGE_KEY}')||localStorage.getItem('${SHELF_KEY}'))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
+/** Rulează înainte de prima desenare. Un elev cu progres, cu teste date, cu grile în cont sau cu o grilă cerută în adresă nu vede o clipă altceva: pagina așteaptă să le citească. */
+const waiting = `try{if(/[?&]grila=/.test(location.search)||${JSON.stringify([STORAGE_KEY, EXAMS_KEY, SHELF_KEY])}.some(function(k){return localStorage.getItem(k)}))document.documentElement.setAttribute('data-waiting','')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const sources = getSources();

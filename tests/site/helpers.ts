@@ -1,14 +1,20 @@
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, inject } from 'vitest';
 import { plainText } from '@/components/rich-text';
+import type { Attempts } from '@/lib/attempts';
 import { getSet } from '@/lib/content';
-import { ALL } from '@/lib/links';
+import { ALL, solveHref } from '@/lib/links';
 import type { Label } from '@/lib/model';
 import type { Progress } from '@/lib/progress';
-import { STORAGE_KEY } from '@/lib/storage-key';
+import { EXAMS_KEY, STORAGE_KEY } from '@/lib/storage-key';
 
 /** Grilele de pe site, cu enunțul așa cum se vede pe ecran. */
 export const QUESTIONS = getSet(ALL).questions.map((q) => ({ ...q, stem: plainText(q.stem) }));
+/** Adresa la care se rezolvă o grilă: în capitolul ei. */
+export function solveAt(id: string) {
+  const { subject, chapter } = QUESTIONS.find((q) => q.id === id)!, filter = { subject: subject.slug, chapter: chapter.slug };
+  return solveHref(filter, getSet(filter).questions.findIndex((q) => q.id === id), id);
+}
 export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
 let browser: Browser;
@@ -23,10 +29,10 @@ export function withBrowser() {
 
 /** Adresa întreagă a unei pagini din site. */
 export const to = (at: string) => inject('baseUrl') + at;
-/** Deschide o pagină ca un elev nou sau, cu `saved`, ca unul care are deja progres. */
-export async function open(at = '/', { saved, ...options }: BrowserContextOptions & { saved?: Progress | string } = {}): Promise<Page> {
+/** Deschide o pagină ca un elev nou sau ca unul care are deja progres (`saved`) ori teste de admitere (`exams`). */
+export async function open(at = '/', { saved, exams, ...options }: BrowserContextOptions & { saved?: Progress | string; exams?: Attempts } = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
-  if (saved) await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]);
+  for (const [key, value] of [[STORAGE_KEY, saved], [EXAMS_KEY, exams]] as const) if (value) await context.addInitScript(([name, text]) => { if (!localStorage.getItem(name)) localStorage.setItem(name, text); }, [key, typeof value === 'string' ? value : JSON.stringify(value)]);
   // Ce se copiază rămâne în pagină: testele nu ating clipboardul calculatorului pe care rulează.
   await context.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } }); });
   const page = await context.newPage();
@@ -50,11 +56,14 @@ export const answered = (ids: string[], wrong: string[] = []): Progress => ({
   resume: null,
   answers: Object.fromEntries(QUESTIONS.filter((q) => ids.includes(q.id)).map((q) => [q.id, wrong.includes(q.id) ? { chosen: q.options.find((o) => o.label !== q.correct)!.label, correct: false } : { chosen: q.correct, correct: true }])),
 });
+export const savedExams = (page: Page): Promise<Attempts> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), EXAMS_KEY);
 export const saved = (page: Page): Promise<Progress> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{"answers":{},"resume":null}'), STORAGE_KEY);
 
 export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? null);
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).locator('visible=true');
 export const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true');
+/** Acasă, prin logo: merge la fel pe calculator și pe telefon, unde meniul este mai scurt. */
+export const goHome = async (page: Page) => { await page.getByRole('link', { name: 'grile iași, prima pagină' }).click(); await page.getByRole('heading', { level: 1, name: /^Grile pentru admiterea/ }).waitFor(); };
 export const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
 export const pick = (page: Page, label: Label) => page.locator(`main input[value=${label}]`).check({ force: true });
 export const pathOf = (page: Page) => page.url().slice(inject('baseUrl').length);

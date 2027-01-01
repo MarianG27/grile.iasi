@@ -1,6 +1,7 @@
 import { ContinueCard } from '@/components/continue-card';
-import { SubjectCards } from '@/components/subject-cards';
-import { getSet, getSubjects } from '@/lib/content';
+import { ExamCard } from '@/components/exam/card';
+import { SubjectList } from '@/components/subject-list';
+import { getExamInfo, getSet, getSubjects } from '@/lib/content';
 import { ALL } from '@/lib/links';
 
 export default function HomePage() {
@@ -15,7 +16,10 @@ export default function HomePage() {
         </div>
         <ContinueCard subjects={subjects} first={{ id: first.id, stem: first.stem }} />
       </section>
-      <SubjectCards subjects={subjects} />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <SubjectList subjects={subjects} />
+        <ExamCard info={getExamInfo()} />
+      </div>
     </div>
   );
 }

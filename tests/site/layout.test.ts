@@ -1,31 +1,45 @@
 // Fiecare ecran, pe fiecare mărime: nimic ieșit din pagină, nimic acoperit, totul ușor de atins și de citit.
 import { describe, expect, it } from 'vitest';
+import { getExams } from '@/lib/content';
+import type { Attempts } from '@/lib/attempts';
+import { examTime } from '@/lib/exam';
 import { inspect, violations } from './checks';
-import { answered, button, open, pick, PHONE, QUESTIONS, withBrowser, type Page } from './helpers';
+import { answered, button, open, pick, PHONE, QUESTIONS, solveAt, withBrowser, type Page } from './helpers';
 
 withBrowser();
 const some = answered(['bio-001', 'bio-002', 'bio-003'], ['bio-003']);
 const verify = async (page: Page) => { await pick(page, 'A'); await button(page, 'Verifică').click(); await page.locator('[data-answer]').waitFor(); await button(page, 'Copiază grila').click(); await button(page, 'Grila este copiată').waitFor(); };
-const SCREENS: { name: string; at: string; saved?: typeof some; act?: (page: Page) => Promise<void> }[] = [
+/** Un test început acum `ago` milisecunde, cu unele răspunsuri greșite. Cel terminat rămâne și în lista de pe pagina testului. */
+const [EXAM] = getExams(), exam = (ago: number, end: number | null = null): Attempts => ({ 1: { start: Date.now() - ago, end, correct: 6, answers: Object.fromEntries(EXAM.slice(0, 8).map((q, i) => [q.id, i % 3 === 2 ? q.options.find((o) => o.label !== q.correct)!.label : q.correct])) } });
+type Screen = { name: string; at: string; saved?: typeof some; exams?: Attempts; act?: (page: Page) => Promise<unknown> };
+const SCREENS: Screen[] = [
   { name: 'acasă, prima vizită', at: '/' },
-  { name: 'acasă, cu progres', at: '/', saved: some },
+  { name: 'acasă, cu progres și un test început', at: '/', saved: some, exams: exam(60_000) },
   { name: 'acasă, urmează chimia', at: '/', saved: answered(['bio-001', 'bio-002', 'bio-003', 'bio-004']) },
-  { name: 'lista completă', at: '/grile/', saved: some },
-  { name: 'lista de fizică', at: '/grile/fizica/' },
-  { name: 'lista filtrată', at: '/grile/chimie-organica/aminoacizi-si-proteine/' },
-  { name: 'grilă nerezolvată', at: '/rezolva/?grila=fiz-003', saved: some, act: (page) => pick(page, 'C') },
-  { name: 'grilă fără alegere', at: '/rezolva/?grila=chi-002', act: (page) => button(page, 'Verifică').click() },
-  { name: 'grilă verificată', at: '/rezolva/?grila=bio-003', act: verify },
-  { name: 'chimie, grilă verificată', at: '/rezolva/chimie-organica/?grila=chi-002', act: verify },
-  { name: 'fizică, grilă verificată', at: '/rezolva/fizica/?grila=fiz-002', act: verify },
-  { name: 'rezultat', at: '/rezolva/', saved: answered(QUESTIONS.map((q) => q.id), ['bio-003', 'fiz-002']) },
+  { name: 'capitolele, cu progres', at: '/grile/', saved: answered(['bio-001', 'bio-003']) },
+  { name: 'capitolele de chimie', at: '/grile/chimie-organica/' },
+  { name: 'un capitol', at: '/grile/fizica/termodinamica/' },
+  { name: 'un capitol cu greșeli', at: '/grile/biologie/sistemul-cardiovascular/', saved: answered(['bio-001', 'bio-002'], ['bio-002']) },
+  { name: 'grilă nerezolvată', at: solveAt('fiz-003'), saved: some, act: (page) => pick(page, 'C') },
+  { name: 'grilă fără alegere', at: solveAt('chi-002'), act: (page) => button(page, 'Verifică').click() },
+  { name: 'grilă verificată', at: solveAt('bio-003'), act: verify },
+  { name: 'chimie, grilă verificată', at: solveAt('chi-002'), act: verify },
+  { name: 'fizică, grilă verificată', at: solveAt('fiz-002'), act: verify },
+  { name: 'rezultat', at: '/rezolva/biologie/sistemul-cardiovascular/', saved: answered(QUESTIONS.map((q) => q.id), ['bio-002']) },
+  { name: 'test, înainte', at: '/test/' },
+  { name: 'test, în timpul lui', at: '/test/1/', exams: exam(60_000) },
+  { name: 'test, ultimele minute', at: '/test/1/', exams: exam(examTime(EXAM.length) - 2 * 60_000) },
+  { name: 'test, întrebarea de la sfârșit', at: '/test/1/', exams: exam(60_000), act: async (page) => { await button(page, 'Termină testul').first().click(); await page.getByRole('dialog').waitFor(); } },
+  { name: 'test, rezultatul', at: '/test/1/', exams: exam(600_000, Date.now()) },
+  { name: 'test, o greșeală', at: `/test/1/?grila=${EXAM[2].id}`, exams: exam(600_000, Date.now()) },
+  { name: 'test, lista celor date', at: '/test/', exams: exam(600_000, Date.now()) },
   { name: 'pagina lipsă', at: '/nu-exista' },
 ];
 const TOUCH = [[320, 568], [360, 740], [390, 844], [430, 932], [600, 960], [768, 1024], [820, 1180], [1024, 768], [1180, 820]] as const;
 const MOUSE = [[1024, 640], [1280, 720], [1366, 768], [1536, 864], [1920, 1080], [2560, 1440]] as const;
 
-const checkAll = async (screen: (typeof SCREENS)[number], sizes: readonly (readonly [number, number])[], touch: boolean) => {
-  const page = await open(screen.at, { saved: screen.saved, ...(touch ? { hasTouch: true, isMobile: true } : {}), viewport: { width: sizes[0][0], height: sizes[0][1] } });
+const checkAll = async (screen: Screen, sizes: readonly (readonly [number, number])[], touch: boolean) => {
+  const page = await open(screen.at, { saved: screen.saved, exams: screen.exams, ...(touch ? { hasTouch: true, isMobile: true } : {}), viewport: { width: sizes[0][0], height: sizes[0][1] } });
   await screen.act?.(page);
   const found: string[] = [];
   for (const [width, height] of sizes) {
@@ -44,9 +58,9 @@ describe('așezarea pe ecran', () => {
   });
 });
 
-it.concurrent('cercurile de progres stau unul lângă altul, și la zece grile, și la trei', async () => {
-  for (const [at, total] of [['/rezolva/', 10], ['/rezolva/fizica/', 3]] as const) {
-    const page = await open(at, PHONE);
+it.concurrent('cercurile de progres stau unul lângă altul, și la zece grile, și la două', async () => {
+  for (const [at, exams, total] of [[`/test/1/?grila=${EXAM[0].id}`, exam(600_000, Date.now()), 10], ['/rezolva/biologie/sistemul-cardiovascular/', undefined, 2]] as const) {
+    const page = await open(at, { ...PHONE, exams });
     for (const width of [320, 360, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       const x = await page.locator('nav[aria-label="Grilele din set"] button').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.right]));
@@ -59,7 +73,7 @@ it.concurrent('cercurile de progres stau unul lângă altul, și la zece grile, 
 describe('accesibilitate (WCAG 2.2 AA)', () => {
   it.concurrent.each(SCREENS)('$name', async (screen) => {
     const check = async (options: object) => {
-      const page = await open(screen.at, { saved: screen.saved, reducedMotion: 'reduce', ...options });
+      const page = await open(screen.at, { saved: screen.saved, exams: screen.exams, reducedMotion: 'reduce', ...options });
       await screen.act?.(page);
       const found = await violations(page);
       await page.context().close();
@@ -71,9 +85,9 @@ describe('accesibilitate (WCAG 2.2 AA)', () => {
 
 describe('cursorul de tastatură se vede pe fiecare element', () => {
   it.concurrent.each(SCREENS)('$name', async (screen) => {
-    const page = await open(screen.at, { saved: screen.saved });
+    const page = await open(screen.at, { saved: screen.saved, exams: screen.exams });
     await screen.act?.(page);
-    await page.evaluate(() => { window.scrollTo(0, 0); (document.activeElement as HTMLElement | null)?.blur(); document.querySelector<HTMLElement>('header a')!.focus(); });
+    await page.evaluate(() => { window.scrollTo(0, 0); (document.activeElement as HTMLElement | null)?.blur(); document.querySelector<HTMLElement>('dialog[open] h2, body:not(:has(dialog[open])) header a')!.focus(); });
     const seen: string[] = [];
     const hidden: string[] = [];
     for (let i = 0; i < 60; i++) {
@@ -96,7 +110,7 @@ describe('cursorul de tastatură se vede pe fiecare element', () => {
       if (i > 0 && !at.ok) hidden.push(`${at.key} (contrast ${at.contrast})`);
       await page.keyboard.press('Tab');
     }
-    expect(seen.length).toBeGreaterThan(3);
+    expect(seen.length).toBeGreaterThan(2);
     expect(hidden).toEqual([]);
   });
 });

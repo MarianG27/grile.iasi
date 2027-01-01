@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GroqError, type Ask } from '../../supabase/functions/_shared/groq.ts';
 import { inspect, violations } from './checks';
-import { button, link, open, PHONE, ready, see, title, to, withBrowser, type Page } from './helpers';
+import { button, goHome, link, open, PHONE, ready, see, title, to, withBrowser, type Page } from './helpers';
 import { ADMIN, fakeSupabase, OTHER } from './supabase';
 
 withBrowser();
@@ -155,21 +155,21 @@ describe('o carte din cont se rezolvă ca pe site', () => {
   });
   it('apare pe pagina principală cât ești în cont, iar altcineva nu vede nimic din ea', async () => {
     await book();
-    const page = await inside(PHONE), card = page.getByRole('region', { name: 'Continuă' }), biology = page.getByRole('region', { name: 'Biologie' });
-    await link(page, 'Acasă').click();
+    const page = await inside(PHONE), card = page.getByRole('region', { name: 'Continuă' }), subjects = page.getByRole('region', { name: 'Grile pe capitole' }).getByRole('link');
+    await goHome(page);
     await see(page, 'Începi cu Biologie');
-    expect(await biology.innerText()).toMatch(/Biologie\s+1\.203 grile din contul tău\s+Sângele[\s\S]*Sistemul urinar/);
     // Materiile din care nu ai încă nimic rămân cu grilele publice.
-    expect(await page.locator('main section h2 a').allInnerTexts()).toEqual(['Biologie', 'Chimie organică', 'Fizică']);
+    expect(await subjects.allInnerTexts()).toEqual([expect.stringMatching(/^Biologie\s+2 capitole, 1\.203 grile din contul tău$/), expect.stringMatching(/^Chimie organică\s+3 capitole, 3 grile$/), expect.stringMatching(/^Fizică\s/)]);
     expect([await violations(page), await inspect(page, true)]).toEqual([[], []]);
     await shot(page, 'acasa');
-    await biology.getByRole('link', { name: /^Sângele/ }).click();
+    await subjects.first().click();
+    await page.getByRole('list', { name: 'Capitole' }).getByRole('link', { name: /Sângele/ }).click();
     await page.getByRole('heading', { name: 'Întrebarea 1?' }).waitFor();
     await page.getByRole('radio', { name: 'doi' }).check({ force: true });
     await button(page, 'Verifică').click();
     await page.getByRole('heading', { name: 'Corect.' }).waitFor();
     // Revenit pe pagina principală, chiar și redeschisă: continui de unde ai rămas, iar enunțul nu se păstrează în browser.
-    await link(page, 'Acasă').click();
+    await goHome(page);
     await see(page, 'Ai rămas la Biologie, grila 2');
     await page.reload();
     await ready(page);
@@ -183,22 +183,22 @@ describe('o carte din cont se rezolvă ca pe site', () => {
     await link(page, 'Administrare').click();
     await button(page, 'Ieși din cont').click();
     await button(page, 'Intră în cont').waitFor();
-    await link(page, 'Acasă').click();
+    await goHome(page);
     await see(page, 'Prima grilă');
-    expect(await biology.innerText()).toMatch(/Biologie\s+4 grile/);
+    expect(await subjects.first().innerText()).toMatch(/^Biologie\s+3 capitole, 4 grile$/);
     expect(await page.evaluate(() => localStorage.getItem('grile-iasi-raft'))).toBeNull();
   });
   it('fără internet, pagina principală arată raftul de data trecută, iar cu sesiunea expirată, pe cel public', async () => {
     await book();
     const page = await inside();
-    await link(page, 'Acasă').click();
+    await goHome(page);
     await see(page, '1.203 grile');
     await page.unroute(server.host);
     await page.route(server.host, (route) => route.abort());
     await page.reload();
     await ready(page);
     await see(page, '1.203 grile');
-    await page.getByRole('link', { name: /^Sângele/ }).click();
+    await page.getByRole('link', { name: /din contul tău/ }).click();
     // Biblioteca Supabase mai încearcă de câteva ori înainte să renunțe.
     await page.getByText('Nu pot ajunge la server. Verifică internetul.').first().waitFor({ timeout: 15_000 });
     await page.evaluate(() => localStorage.removeItem('grile-iasi-admin'));
@@ -210,8 +210,9 @@ describe('o carte din cont se rezolvă ca pe site', () => {
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     await server.db.owner(`with d as (insert into documents (title, rights, page_count, joined_at) values ('Fizica mea', 'privat', 1, now()) returning id) insert into questions (document_id, first_page, last_page, stem, options, subject, chapter, answer, answer_source, status, figure) select id, 1, 1, E'Curentul din figură este:\\nunde: R – rezistența.', array['{U|R}', '{R|U}', 'c', 'd', 'e'], 'Fizică', 'Curent continuu', 'A', 'document', 'de_verificat', 'data:image/png;base64,${png}' from d`);
     const page = await inside();
-    await link(page, 'Acasă').click();
-    await page.getByRole('link', { name: /^Curent continuu/ }).click();
+    await goHome(page);
+    await page.getByRole('link', { name: /din contul tău/ }).click();
+    await page.getByRole('link', { name: /Curent continuu/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Curentul din figură este:', exact: true }).waitFor();
     await see(page, 'unde: R – rezistența.');
     await page.getByRole('radio', { name: 'U supra R' }).check({ force: true });

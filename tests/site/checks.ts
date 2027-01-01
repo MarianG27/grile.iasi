@@ -23,7 +23,7 @@ const inspect = (page: Page, touch: boolean) => page.evaluate((touchScreen) => {
   if (touchScreen) for (const e of shown.filter((x) => x.matches('main a, main button, main label, header nav a, [data-bar] button'))) {
     const box = e.getBoundingClientRect();
     // Linkurile din text și cercurile de progres au voie să fie mai mici, dar nu sub 24px.
-    const small = e.matches('h2 a, p a, ol button');
+    const small = e.matches('p a, ol button, [data-sheet] a');
     if (box.height < (small ? 21 : 40) || box.width < (small ? 24 : 40)) problems.push(`greu de atins (${Math.round(box.width)}×${Math.round(box.height)}): ${say(e)}`);
   }
   // La capătul paginii, bara fixă nu acoperă nimic.

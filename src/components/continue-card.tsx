@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { withOwn } from '@/lib/admin/own';
 import { useShelf } from '@/lib/admin/shelf';
-import { ALL, solveHref } from '@/lib/links';
+import { solveHref } from '@/lib/links';
 import type { Subject } from '@/lib/model';
 import { formatNumber, fraction, questionCount, redoLabel, tally } from '@/lib/model';
 import { forgetAnswers, scoreOf, useProgress, useReady } from '@/lib/progress';
@@ -25,13 +25,14 @@ export function ContinueCard({ subjects: open, first }: { subjects: Subject[]; f
     : { value: formatNumber(ids.length), label: questionCount(ids.length).replace(/^\S+ /, '') };
   const chapterOf = (id: string) => chapters.find((c) => c.ids.includes(id))!;
   const own = subjects.some((s) => s.href), here = resume && ids.includes(resume.id) ? resume : null;
-  /** Toate grilele la rând. Când unele sunt din cont, fiecare se deschide în capitolul ei. */
-  const hrefOf = (id: string) => { const c = chapterOf(id); return c.href ?? (own ? solveHref({ subject: c.subject.slug, chapter: c.slug }, c.ids.indexOf(id), id) : solveHref(ALL, ids.indexOf(id), id)); };
+  const hrefOf = (id: string) => { const c = chapterOf(id); return c.href ?? solveHref({ subject: c.subject.slug, chapter: c.slug }, c.ids.indexOf(id), id); };
+  /** Dintr-o carte din cont se ține minte doar capitolul, care apare ca titlu. */
+  const placeOf = (id: string) => { const c = chapterOf(id); return `Ai rămas la ${c.href ? c.subject.name : c.name}, grila ${c.ids.indexOf(id) + 1}`; };
   const next = chapters.find((c) => c.ids.some((id) => !answers[id]));
   const restart = (gone: string[]) => { forgetAnswers(gone); router.push(hrefOf(gone[0])); };
 
   const content = !own && !score.solved && !here ? { subject: chapterOf(first.id).subject.slug, where: 'Prima grilă', title: first.stem, action: <LinkButton href={hrefOf(first.id)}>Începe</LinkButton> }
-    : here && !answers[here.id] ? { subject: chapterOf(here.id).subject.slug, where: here.where, title: here.stem, action: <LinkButton href={here.href}>Continuă</LinkButton> }
+    : here && !answers[here.id] ? { subject: chapterOf(here.id).subject.slug, where: placeOf(here.id), title: here.stem, action: <LinkButton href={hrefOf(here.id)}>Continuă</LinkButton> }
     : next ? { subject: next.subject.slug, where: score.solved ? `Urmează ${next.subject.name}` : `Începi cu ${next.subject.name}`, title: next.name, action: <LinkButton href={next.href ?? solveHref({ subject: next.subject.slug, chapter: next.slug }, next.ids.findIndex((id) => !answers[id]))}>{score.solved ? 'Continuă' : 'Începe'}</LinkButton> }
     : score.wrong ? { subject: '', where: 'Ai răspuns la toate', title: tally(score), action: <Button onClick={() => restart(ids.filter((id) => !answers[id].correct))}>{redoLabel(score.wrong)}</Button> }
     : { subject: '', where: 'Ai răspuns la toate', title: 'Toate sunt corecte.', action: <Button onClick={() => restart(ids)}>Ia-le de la capăt</Button> };

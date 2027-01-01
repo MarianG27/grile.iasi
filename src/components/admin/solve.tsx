@@ -8,10 +8,10 @@ import type { NextStep } from '@/lib/content';
 import { formatNumber, questionCount, tally, type Question } from '@/lib/model';
 import { scoreOf, useProgress } from '@/lib/progress';
 import { LinkButton, TextLink } from '../button';
-import { Circle, ScoreCircle } from '../circle';
-import { Check, ChevronLeft } from '../icons';
+import { ChapterGrid } from '../chapter-grid';
+import { ScoreCircle } from '../circle';
+import { ChevronLeft } from '../icons';
 import { OwnPlayer } from '../player/player';
-import { RowContent, rowStyle } from '../question-row';
 import { Problem } from './ui';
 
 const Loading = ({ problem }: { problem: string }) => (problem ? <Problem>{problem}</Problem> : <p className="py-6 text-muted">Se încarcă…</p>);
@@ -48,9 +48,8 @@ export function Solve({ api, document, chapter }: { api: AdminApi; document: str
     return <Chapter key={chapters[at].slug} api={api} document={document} chapter={chapters[at]} next={after ? { href: `${home}/${after.slug}`, label: 'Capitolul următor' } : { href: home, label: 'Toate capitolele' }} />;
   }
 
-  const scored = chapters.map((c) => ({ ...c, total: c.ids.length, score: scoreOf(c.ids, answers) }));
-  const total = scored.reduce((n, c) => n + c.total, 0), score = scoreOf(scored.flatMap((c) => c.ids), answers);
-  const next = scored.find((c) => c.score.solved < c.total);
+  const ids = chapters.flatMap((c) => c.ids), total = ids.length, score = scoreOf(ids, answers);
+  const next = chapters.find((c) => c.ids.some((id) => !answers[id]));
   return (
     <div className="grid gap-4">
       <div><TextLink href="#" className="press inline-flex min-h-8 items-center gap-2 rounded-control text-small font-[650] text-brand-ink underline-offset-4 hover:underline pointer-coarse:min-h-11"><ChevronLeft className="text-[1.125rem]" />Toate documentele</TextLink></div>
@@ -64,18 +63,7 @@ export function Solve({ api, document, chapter }: { api: AdminApi; document: str
             </div>
             <ScoreCircle value={formatNumber(total)} label={questionCount(total).replace(/^\S+ /, '')} className="size-30 text-[1.75rem] max-sm:hidden" />
           </section>
-          <ul className="grid gap-2" aria-label="Capitole">
-            {scored.map((c, i) => {
-              const done = c.score.solved === c.total;
-              return (
-                <li key={c.slug} data-subject={c.subject}>
-                  <a href={`${home}/${c.slug}`} className={rowStyle}>
-                    <RowContent mark={<Circle tone={done ? 'correct' : c.score.solved ? 'choice' : 'open'} size="size-8.5 text-[0.875rem]">{done ? <Check strokeWidth={3} className="text-[1.0625rem]" /> : i + 1}</Circle>} stem={c.name} note={c.score.solved ? `${c.score.solved} din ${questionCount(c.total)}: ${tally(c.score)}` : questionCount(c.total)} />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+          <ChapterGrid chapters={chapters.map((c) => ({ ...c, href: `${home}/${c.slug}` }))} />
         </>
       )}
     </div>

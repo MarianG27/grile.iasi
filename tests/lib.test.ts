@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { questionText } from '@/components/player/question-text';
 import { parseRich, plainText, shorten, typeset } from '@/components/rich-text';
 import { chaptersOf, withOwn } from '@/lib/admin/own';
-import { getNext, getPage, getPaths, getSet, getSubjects, groupSubjects, PAGE_SIZE, parsePath } from '@/lib/content';
+import { getListPaths, getNext, getSet, getSetPaths, getSubjects, groupSubjects, parsePath } from '@/lib/content';
 import { ALL, listHref, solveHref } from '@/lib/links';
 import { count, fraction, LABELS, questionCount, redoLabel, resultText, SET_LIMIT, stepWindow, type Question } from '@/lib/model';
 import { parseProgress, scoreOf } from '@/lib/progress';
 import { splitStem } from '@/lib/stem';
 
-/** Două mii de grile inventate de test, în 40 de capitole. Nu ajung niciodată pe site. */
+/** Două mii de grile inventate de test: capitole mici în trei materii și unul de 250 de grile. Nu ajung niciodată pe site. */
 const many: Question[] = Array.from({ length: 2000 }, (_, i) => ({
   id: `tst-${String(i + 1).padStart(4, '0')}`, stem: `Grila ${i + 1}?`, figure: null, demo: false, source: null, correct: LABELS[i % 5],
   options: LABELS.map((label) => ({ label, text: label })),
-  subject: { slug: `m${i % 3}`, name: `Materia ${i % 3}` }, chapter: { slug: `c${i % 40}`, name: `Capitolul ${i % 40}` },
+  subject: { slug: `m${i < 250 ? 1 : i % 3}`, name: `Materia ${i < 250 ? 1 : i % 3}` }, chapter: i < 250 ? { slug: 'mare', name: 'Mare' } : { slug: `c${i % 40}`, name: `Capitolul ${i % 40}` },
 }));
 
 describe('textele', () => {
@@ -61,52 +61,40 @@ describe('textele', () => {
 
 describe('adresele', () => {
   const chapter = { subject: 'biologie', chapter: 'sistemul-nervos' };
-  const subject = { subject: 'fizica', chapter: null };
   /** Bucățile din adresă, așa cum le primește pagina. */
   const cale = (href: string) => new URL(href, 'http://x').pathname.split('/').slice(2, -1);
   it('se scriu și se citesc la fel', () => {
-    expect([listHref(ALL), listHref(ALL, 3), listHref(subject, 2), listHref(chapter)]).toEqual(['/grile/', '/grile/3/', '/grile/fizica/2/', '/grile/biologie/sistemul-nervos/']);
-    expect([solveHref(ALL), solveHref(chapter, 99, 'bio-100'), solveHref(chapter, 100, 'bio-101')]).toEqual(['/rezolva/', '/rezolva/biologie/sistemul-nervos/?grila=bio-100', '/rezolva/biologie/sistemul-nervos/2/?grila=bio-101']);
+    expect([listHref(ALL), listHref({ subject: 'fizica', chapter: null }), listHref(chapter)]).toEqual(['/grile/', '/grile/fizica/', '/grile/biologie/sistemul-nervos/']);
+    expect([solveHref(chapter), solveHref(chapter, 99, 'bio-100'), solveHref(chapter, 100, 'bio-101')]).toEqual(['/rezolva/biologie/sistemul-nervos/', '/rezolva/biologie/sistemul-nervos/?grila=bio-100', '/rezolva/biologie/sistemul-nervos/2/?grila=bio-101']);
     expect(parsePath()).toEqual({ filter: ALL, page: 1 });
-    expect(parsePath(cale(listHref(ALL, 3)))).toEqual({ filter: ALL, page: 3 });
-    expect(parsePath(cale(listHref(subject, 2)))).toEqual({ filter: subject, page: 2 });
+    expect(parsePath(cale(listHref({ subject: 'fizica', chapter: null })))).toEqual({ filter: { subject: 'fizica', chapter: null }, page: 1 });
     expect(parsePath(cale(solveHref(chapter, 100, 'bio-101')))).toEqual({ filter: chapter, page: 2 });
   });
-  it('fiecare grilă din fiecare listă duce la o pagină pregătită, care o conține', () => {
-    const lists = getPaths(PAGE_SIZE, many);
-    const sets = new Map(getPaths(SET_LIMIT, many).map(({ cale: parts }) => { const { filter, page } = parsePath(parts); return [parts.join('/'), new Set(getSet(filter, page, many).questions.map((q) => q.id))]; }));
-    expect(new Set(lists.map((l) => l.cale.join('/'))).size).toBe(lists.length);
+  it('fiecare capitol are pagina lui, iar fiecare grilă de pe ea duce la un set pregătit, care o conține', () => {
+    const subjects = groupSubjects(many), lists = getListPaths(subjects).map((p) => p.cale.join('/'));
+    const sets = new Map(getSetPaths(subjects).map(({ cale: parts }) => { const { filter, page } = parsePath(parts); return [parts.join('/'), new Set(getSet(filter, page, many).questions.map((q) => q.id))]; }));
+    expect(new Set(lists).size).toBe(1 + subjects.length + subjects.reduce((n, s) => n + s.chapters.length, 0));
     let links = 0;
-    for (const { cale: parts } of lists) {
-      const { filter, page } = parsePath(parts);
-      const { items, start } = getPage(filter, page, many);
-      expect(items.length).toBeGreaterThan(0);
-      for (const [i, q] of items.entries()) { links += 1; if (!sets.get(cale(solveHref(filter, start + i, q.id)).join('/'))?.has(q.id)) throw new Error(`${q.id} nu este în pagina ei`); }
+    for (const s of subjects) for (const c of s.chapters) {
+      const filter = { subject: s.slug, chapter: c.slug };
+      expect(lists).toContain(cale(listHref(filter)).join('/'));
+      for (const [i, id] of c.ids.entries()) { links += 1; if (!sets.get(cale(solveHref(filter, i, id)).join('/'))?.has(id)) throw new Error(`${id} nu este în setul ei`); }
     }
-    // Toate grilele, apoi pe materii, apoi pe capitole.
-    expect(links).toBe(3 * many.length);
+    expect(links).toBe(many.length);
   });
 });
 
 describe('cu mii de grile', () => {
-  const filter = { subject: 'm1', chapter: null };
-  it('lista se împarte pe pagini, fără să piardă sau să repete grile', () => {
-    const pages = Array.from({ length: getPage(ALL, 1, many).pages }, (_, i) => getPage(ALL, i + 1, many));
-    expect(pages).toHaveLength(2000 / PAGE_SIZE);
-    expect(new Set(pages.flatMap((p) => p.items.map((q) => q.id))).size).toBe(2000);
-  });
-  it('un set are cel mult 100 de grile și continuă cu următoarele', () => {
-    const seen: string[] = [];
-    for (let page = 1; page < 100; page++) {
+  it('un set are cel mult 100 de grile și continuă cu următoarele, apoi cu alt capitol', () => {
+    const filter = { subject: 'm1', chapter: 'mare' }, subjects = groupSubjects(many), seen: string[] = [], after: string[] = [];
+    for (let page = 1; seen.length < 250; page++) {
       const set = getSet(filter, page, many);
-      expect(set.questions.length).toBeLessThanOrEqual(SET_LIMIT);
-      expect(set.offset).toBe(seen.length);
+      expect([set.questions.length <= SET_LIMIT, set.offset, set.total]).toEqual([true, seen.length, 250]);
       seen.push(...set.questions.map((q) => q.id));
-      const next = getNext(filter, set, groupSubjects(many));
-      if (seen.length === set.total) { expect(next).toEqual({ href: '/grile/', label: 'Alege alte grile' }); break; }
-      expect(next).toEqual({ href: `/rezolva/m1/${page + 1}/`, label: 'Următoarele grile' });
+      after.push(Object.values(getNext(filter, set, subjects)).join(' '));
     }
-    expect(seen).toEqual(many.filter((q) => q.subject.slug === 'm1').map((q) => q.id));
+    expect(seen).toEqual(many.slice(0, 250).map((q) => q.id));
+    expect(after).toEqual(['/rezolva/m1/mare/2/ Următoarele grile', '/rezolva/m1/mare/3/ Următoarele grile', `/rezolva/m1/${subjects.find((s) => s.slug === 'm1')!.chapters[1].slug}/ Capitolul următor`]);
   });
   it('gruparea pe materii și capitole le numără pe toate', () => {
     const subjects = groupSubjects(many);
@@ -119,31 +107,22 @@ describe('cu mii de grile', () => {
 });
 
 describe('ce urmează după un set', () => {
-  const after = (filter: Parameters<typeof getNext>[0]) => getNext(filter, getSet(filter));
-  it('duce la capitolul următor, iar la ultimul capitol, în listă', () => {
-    const [biologie] = getSubjects();
-    expect(after({ subject: biologie.slug, chapter: biologie.chapters[0].slug })).toEqual({ href: solveHref({ subject: biologie.slug, chapter: biologie.chapters[1].slug }), label: 'Capitolul următor' });
-    expect(after({ subject: biologie.slug, chapter: biologie.chapters.at(-1)!.slug }).href).toBe('/grile/');
-    expect(after({ subject: biologie.slug, chapter: null }).href).toBe('/grile/');
-    expect(after(ALL)).toEqual({ href: '/grile/', label: 'Alege alte grile' });
+  it('duce la capitolul următor, iar la ultimul, la capitolele materiei', () => {
+    const [{ slug: subject, chapters }] = getSubjects(), after = (chapter: string) => getNext({ subject, chapter }, getSet({ subject, chapter }));
+    expect(after(chapters[0].slug)).toEqual({ href: solveHref({ subject, chapter: chapters[1].slug }), label: 'Capitolul următor' });
+    expect(after(chapters.at(-1)!.slug)).toEqual({ href: '/grile/biologie/', label: 'Alege alt capitol' });
   });
 });
 
 describe('progresul salvat', () => {
-  const resume = { id: 'bio-004', href: '/rezolva/?grila=bio-004', where: 'Ai rămas la Biologie, grila 4', stem: 'Glucoza' };
-  it('se citește înapoi', () => {
+  const resume = { id: 'bio-004', stem: 'Glucoza' };
+  it('se citește înapoi, chiar dacă a fost scris de o versiune mai veche a site-ului', () => {
     const saved = { answers: { 'bio-001': { chosen: 'B', correct: true } }, resume };
     expect(parseProgress(JSON.stringify(saved))).toEqual(saved);
-    const own = { answers: {}, resume: { ...resume, href: '/admin/#rezolva/carte/sangele' } };
-    expect(parseProgress(JSON.stringify(own))).toEqual(own);
+    expect(parseProgress(JSON.stringify({ ...saved, resume: { ...resume, href: '/rezolva/3/?grila=bio-004', where: 'Ai rămas la Biologie, grila 4' } }))).toEqual(saved);
   });
   it('datele stricate înseamnă progres gol, nu o eroare', () => {
     for (const text of [null, '', 'null', '5', '[]', '{', '{"answers":null}', '{"answers":{"x":null}}', '{"answers":{"x":{"chosen":1}}}', '{"resume":5}', '{"resume":{"id":1}}']) expect(parseProgress(text)).toEqual({ answers: {}, resume: null });
-  });
-  it('nu urmează un link salvat către alt site', () => {
-    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'https://alt-site.example' } })).resume).toBeNull();
-    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: 'javascript:alert(1)' } })).resume).toBeNull();
-    expect(parseProgress(JSON.stringify({ answers: {}, resume: { ...resume, href: '//alt-site.example/rezolva/' } })).resume).toBeNull();
   });
   it('numără doar grilele cerute', () => {
     expect(scoreOf(['a', 'b', 'c'], { a: { chosen: 'A', correct: true }, b: { chosen: 'A', correct: false }, z: { chosen: 'A', correct: true } })).toEqual({ solved: 2, correct: 1, wrong: 1 });
