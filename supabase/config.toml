@@ -10,7 +10,7 @@ site_url = "https://mariang27.github.io/grile.iasi/"
 [auth.external.google]
 # Codul site-ului la Google. Este public. Pagina primește de la Google o dovadă semnată, deci nu este nevoie de o cheie secretă.
 enabled = true
-client_id = "env(GOOGLE_CLIENT_ID)"
+client_id = "723830330558-sjrtn46rj0emh86haomjmcqj6p0m4efa.apps.googleusercontent.com"
 secret = ""
 
 [auth.hook.before_user_created]

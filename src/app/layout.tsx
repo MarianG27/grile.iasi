@@ -32,7 +32,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="shell flex flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-small text-muted">
           {sources.length ? <p className="max-w-2xl">O parte din grile sunt din {sources.join('; ')}: copie personală, doar pe acest calculator. Celelalte sunt scrise pentru acest site.</p>
             : <p className="max-w-2xl">Grile scrise pentru acest site. Cele de biologie urmează manualul „Anatomie și fiziologie umană pentru admitere la facultățile de medicină” (B. Krumhardt, I. E. Alcamo, 2022). Nu sunt subiecte oficiale.</p>}
-          <p>Proiect independent, fără legătură cu UMF Iași. <Link href="/admin/" prefetch={false} className="rounded-sm underline-offset-4 hover:underline pointer-coarse:py-2.5">Administrare</Link></p>
+          <div>
+            <p>Proiect independent, fără legătură cu UMF Iași.</p>
+            <p className="flex flex-wrap gap-x-4 sm:justify-end">{[['/confidentialitate/', 'Confidențialitate'], ['/termeni/', 'Termeni'], ['/admin/', 'Administrare']].map(([href, name]) => <Link key={href} href={href} prefetch={false} className="rounded-sm underline-offset-4 hover:underline pointer-coarse:py-2.5">{name}</Link>)}</p>
+          </div>
         </footer>
       </body>
     </html>

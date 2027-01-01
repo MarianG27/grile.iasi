@@ -36,6 +36,7 @@ const SCREENS: Screen[] = [
   { name: 'statistici, prima vizită', at: '/cont/' },
   { name: 'statistici, cu răspunsuri și teste', at: '/cont/', saved: answered(QUESTIONS.map((q) => q.id), ['bio-002', 'bio-003', 'fiz-001']), exams: exam(600_000, Date.now()) },
   { name: 'ce păstrăm', at: '/confidentialitate/' },
+  { name: 'termenii', at: '/termeni/' },
   { name: 'pagina lipsă', at: '/nu-exista' },
 ];
 const TOUCH = [[320, 568], [360, 740], [390, 844], [430, 932], [600, 960], [768, 1024], [820, 1180], [1024, 768], [1180, 820]] as const;
