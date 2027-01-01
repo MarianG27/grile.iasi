@@ -158,7 +158,7 @@ describe('o carte din cont se rezolvă ca pe site', () => {
     const page = await inside(PHONE), card = page.getByRole('region', { name: 'Continuă' }), biology = page.getByRole('region', { name: 'Biologie' });
     await link(page, 'Acasă').click();
     await see(page, 'Începi cu Biologie');
-    expect(await biology.innerText()).toMatch(/Biologie\s+1\.203 grile\s+Sângele[\s\S]*Sistemul urinar/);
+    expect(await biology.innerText()).toMatch(/Biologie\s+1\.203 grile din contul tău\s+Sângele[\s\S]*Sistemul urinar/);
     // Materiile din care nu ai încă nimic rămân cu grilele publice.
     expect(await page.locator('main section h2 a').allInnerTexts()).toEqual(['Biologie', 'Chimie organică', 'Fizică']);
     expect([await violations(page), await inspect(page, true)]).toEqual([[], []]);

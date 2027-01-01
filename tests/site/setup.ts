@@ -8,14 +8,15 @@ declare module 'vitest' {
   export interface ProvidedContext { baseUrl: string }
 }
 const root = path.resolve(import.meta.dirname, '../..');
-const PORT = 3190, OUT_DIR = 'out-test';
 /** O adresă care nu există: în teste, cererile către ea primesc răspuns de la baza pornită în memorie. */
 const SUPABASE = { NEXT_PUBLIC_SUPABASE_URL: 'https://proba.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_proba' };
 
 export default async function setup(project: TestProject) {
   // Cu SITE_URL se verifică site-ul deja publicat, la adresa lui.
   if (process.env.SITE_URL) { project.provide('baseUrl', process.env.SITE_URL.replace(/\/$/, '')); return; }
-  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...SUPABASE, OUT_DIR, DOAR_PUBLIC: '1' } });
+  // „site” lucrează pe cele zece grile de probă, „complet” pe toate cele publice. Fiecare are copia și portul lui.
+  const sample = project.name === 'site', PORT = sample ? 3190 : 3191, OUT_DIR = sample ? 'out-test' : 'out-complet';
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'build'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...SUPABASE, OUT_DIR, DOAR_PUBLIC: '1', DOAR_PROBA: sample ? '1' : '' } });
   if (status) throw new Error(`Site-ul nu a putut fi construit.\n${stdout}\n${stderr}`);
   // Cu BASE_PATH=/grile.iasi se verifică exact varianta de pe GitHub Pages.
   const base = process.env.BASE_PATH ?? '';

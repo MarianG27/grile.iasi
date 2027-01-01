@@ -153,7 +153,13 @@ describe('progresul salvat', () => {
 describe('grilele din cont', () => {
   const row = (document_id: string, subject: string | null, chapter: string | null, ids: string[]) => ({ document_id, title: `Cartea ${document_id}`, subject, chapter, ids });
   const shelf = [row('a', 'Biologie', 'Sângele', ['1', '2']), row('a', 'Biologie', null, ['3']), row('b', 'Fizică', 'Termodinamică', ['4']), row('c', 'Biologie', 'Sângele', ['5'])];
-  it('iau locul celor publice de la aceeași materie, iar restul rămâne', () => {
+  it('stau după cele publice de la aceeași materie', () => {
+    const open = groupSubjects(many.slice(0, 40)), slugs = open.map((s) => s.slug), mine = withOwn(open, shelf);
+    expect(open.some((s) => s.demo)).toBe(false);
+    expect(mine.filter((s) => !s.href)).toEqual(open);
+    expect(mine.map((s) => s.slug)).toEqual(slugs.flatMap((slug) => [slug, ...shelf.filter((r, i) => r.subject && open.find((s) => s.slug === slug)!.name === r.subject && shelf.findIndex((x) => x.document_id === r.document_id) === i).map(() => slug)]).concat(mine.slice(open.length).filter((s) => !slugs.includes(s.slug)).map((s) => s.slug)));
+  });
+  it('iau locul celor demonstrative de la aceeași materie, iar restul rămâne', () => {
     const shown = withOwn(getSubjects(), shelf);
     expect(shown.map((s) => [s.slug, s.total, s.href ?? null])).toEqual([['biologie', 3, '/admin/#rezolva/a'], ['biologie', 1, '/admin/#rezolva/c'], ['chimie-organica', 3, null], ['fizica', 1, '/admin/#rezolva/b']]);
     expect(shown[0].chapters).toEqual([{ slug: 'sangele', name: 'Sângele', ids: ['1', '2'], href: '/admin/#rezolva/a/sangele' }, { slug: 'fara-capitol', name: 'Fără capitol', ids: ['3'], href: '/admin/#rezolva/a/fara-capitol' }]);

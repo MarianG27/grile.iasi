@@ -10,6 +10,7 @@
     "test": "vitest run --project grile",
     "test:db": "vitest run --project baza",
     "test:site": "vitest run --project site",
+    "test:complet": "vitest run --project complet",
     "typecheck": "tsc --noEmit",
     "lint": "eslint"
   },

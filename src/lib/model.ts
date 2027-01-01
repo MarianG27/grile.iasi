@@ -13,7 +13,7 @@ export type Question = {
   /** Desenul din carte, ca imagine scrisă direct în adresă: data:image/png;base64,… */
   figure: string | null;
   demo: boolean;
-  /** Cartea din care este luată, cu locul ei. Lipsește la grilele scrise pentru site. */
+  /** Cartea din care este luată sau după care este scrisă, cu locul din ea. */
   source: string | null;
   subject: Place;
   chapter: Place;
@@ -21,7 +21,7 @@ export type Question = {
 
 /** `href` au doar materiile și capitolele din cont. Cele publice stau la adresele din links.ts. */
 export type Chapter = Place & { ids: string[]; href?: string };
-export type Subject = Place & { chapters: Chapter[]; total: number; href?: string };
+export type Subject = Place & { chapters: Chapter[]; total: number; /** Are numai grile demonstrative. */ demo: boolean; href?: string };
 
 /** Ce grile se văd: toate, o materie sau un capitol. */
 export type Filter = { subject: string | null; chapter: string | null };

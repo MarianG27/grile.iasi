@@ -9,14 +9,14 @@ import { ChapterMarks } from './marks';
 const SHOWN = 6;
 
 export function SubjectCard({ subject: s }: { subject: Subject }) {
-  const title = useId(), list = s.href ?? listHref({ subject: s.slug, chapter: null });
+  const title = useId(), amount = useId(), list = s.href ?? listHref({ subject: s.slug, chapter: null });
   return (
-    <section data-subject={s.slug} className="card flex flex-col px-5 pt-4.5 pb-2.5 md:max-lg:px-4" aria-labelledby={title}>
+    <section data-subject={s.slug} className="card flex flex-col px-5 pt-4.5 pb-2.5 md:max-lg:px-4" aria-labelledby={s.href ? `${title} ${amount}` : title}>
       <div className="mb-2.5 flex items-center gap-3">
         <Circle tone="subject" size="size-10 text-[1.25rem]"><SubjectIcon slug={s.slug} /></Circle>
         <div>
           <h2 id={title} className="text-heading font-bold text-subject-ink md:max-lg:text-[1.0625rem]"><Link href={list} className="rounded-sm underline-offset-4 hover:underline">{s.name}</Link></h2>
-          <p className="text-small text-muted">{questionCount(s.total)}</p>
+          <p id={amount} className="text-small text-muted">{questionCount(s.total)}{s.href && ' din contul tău'}</p>
         </div>
       </div>
       <ul className="flex-1">

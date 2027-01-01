@@ -15,6 +15,6 @@ content-local/
 node_modules/
 .next/
 out/
-out-test/
+out-*/
 next-env.d.ts
 *.tsbuildinfo

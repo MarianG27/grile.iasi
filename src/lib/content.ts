@@ -31,31 +31,42 @@ export function readSubject(file: RawFile): Question[] {
   })));
 }
 
+/** Toate fișierele dintr-un folder, în ordinea numelor. */
+const readFolder = (folder: string): RawFile[] =>
+  existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(path.join(folder, f), 'utf8')) as RawFile) : [];
+
+/** Grilele scrise pentru site după manualul de biologie, câte un fișier de capitol. Testele le lasă deoparte cu DOAR_PROBA, ca să lucreze mereu pe aceleași zece grile. */
+export const readManual = (folder = path.join(process.cwd(), 'content/manual')) => (process.env.DOAR_PROBA ? [] : readFolder(folder));
+
 /**
  * Grilele din culegeri cu drepturi rezervate, puse de tine în content-local/. Folderul rămâne doar pe calculator: Git îl ignoră, iar
  * site-ul de pe internet se construiește pe GitHub, unde el nu există. Testele și orice altă construcție „doar publică” îl sar.
  */
-export function readLocal(folder = path.join(process.cwd(), 'content-local')): RawFile[] {
-  if (process.env.DOAR_PUBLIC || !existsSync(folder)) return [];
-  return readdirSync(folder).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(path.join(folder, f), 'utf8')) as RawFile);
-}
+export const readLocal = (folder = path.join(process.cwd(), 'content-local')) => (process.env.DOAR_PUBLIC ? [] : readFolder(folder));
 const LOCAL = readLocal();
 /** Cărțile din care sunt luate grilele locale, pentru subsolul paginii. */
 export const getSources = () => LOCAL.flatMap((f) => f.sursa ?? []);
 
-// Întâi culegerile, ca să rămână ordinea capitolelor din carte.
-const QUESTIONS: Question[] = [...LOCAL, biologie, chimie, fizica].flatMap(readSubject).sort((a, b) => ORDER.indexOf(a.subject.slug) - ORDER.indexOf(b.subject.slug));
+/** Cele demonstrative țin locul unei materii numai până când are grile adevărate. */
+export function hideDemos(questions: Question[]): Question[] {
+  const ready = new Set(questions.filter((q) => !q.demo).map((q) => q.subject.slug));
+  return questions.filter((q) => !q.demo || !ready.has(q.subject.slug));
+}
+
+// Întâi culegerile și manualul, ca să rămână ordinea capitolelor din carte.
+const QUESTIONS = hideDemos([...LOCAL, ...readManual(), biologie, chimie, fizica].flatMap(readSubject)).sort((a, b) => ORDER.indexOf(a.subject.slug) - ORDER.indexOf(b.subject.slug));
 
 /** Materiile și capitolele care au grile, în ordinea din fișiere. */
 export function groupSubjects(questions: Question[]): Subject[] {
   const subjects: Subject[] = [];
   for (const q of questions) {
     let subject = subjects.find((s) => s.slug === q.subject.slug);
-    if (!subject) subjects.push((subject = { ...q.subject, chapters: [], total: 0 }));
+    if (!subject) subjects.push((subject = { ...q.subject, chapters: [], total: 0, demo: true }));
     let chapter = subject.chapters.find((c) => c.slug === q.chapter.slug);
     if (!chapter) subject.chapters.push((chapter = { ...q.chapter, ids: [] }));
     chapter.ids.push(q.id);
     subject.total += 1;
+    subject.demo &&= q.demo;
   }
   return subjects;
 }

@@ -27,16 +27,16 @@ export type OwnChapter = Chapter & { subject: string; asked: string | null };
 export const chaptersOf = (shelf: ShelfRow[], document: string): OwnChapter[] =>
   shelf.filter((r) => r.document_id === document).map((r) => ({ ...chapterOf(r.chapter), ids: r.ids, subject: subjectOf(r.subject).slug, asked: r.chapter }));
 
-/** Materiile de pe pagina principală: grilele tale iau locul celor publice de la aceeași materie. */
+/** Materiile de pe pagina principală: grilele tale stau lângă cele publice de la aceeași materie și iau locul celor demonstrative. */
 export function withOwn(subjects: Subject[], shelf: ShelfRow[]): Subject[] {
   const books = new Map<string, Subject>();
   for (const r of shelf) {
     const key = `${r.document_id} ${r.subject}`, href = `/admin/${bookHash(r.document_id)}`, chapter = chapterOf(r.chapter);
-    const book = books.get(key) ?? { ...subjectOf(r.subject), href, chapters: [], total: 0 };
+    const book = books.get(key) ?? { ...subjectOf(r.subject), href, chapters: [], total: 0, demo: false };
     book.chapters.push({ ...chapter, ids: r.ids, href: `${href}/${chapter.slug}` });
     book.total += r.ids.length;
     books.set(key, book);
   }
   const own = [...books.values()];
-  return [...subjects.flatMap((s) => { const mine = own.filter((b) => b.slug === s.slug); return mine.length ? mine : [s]; }), ...own.filter((b) => !subjects.some((s) => s.slug === b.slug))];
+  return [...subjects.flatMap((s) => { const mine = own.filter((b) => b.slug === s.slug); return mine.length && s.demo ? mine : [s, ...mine]; }), ...own.filter((b) => !subjects.some((s) => s.slug === b.slug))];
 }

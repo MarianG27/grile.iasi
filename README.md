@@ -6,7 +6,7 @@ Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa
 
 Merge direct în browser, pe telefon, tabletă și calculator. Nu trebuie instalat nimic și nu trebuie cont: progresul se salvează în browserul fiecărui elev.
 
-Proiect independent, fără legătură oficială cu universitatea. Cele zece grile incluse sunt demonstrative, scrise pentru acest site. Nu sunt subiecte de examen.
+Proiect independent, fără legătură oficială cu universitatea. Grilele sunt scrise pentru acest site și nu sunt subiecte de examen. Cele de biologie urmează manualul „Anatomie și fiziologie umană pentru admitere la facultățile de medicină” (B. Krumhardt, I. E. Alcamo, 2022): enunțurile și variantele sunt noi, iar sub fiecare grilă scrie pagina la care se găsește răspunsul. La chimie și la fizică sunt, deocamdată, câte trei grile demonstrative.
 
 ## Cum adaugi grile
 
@@ -32,8 +32,10 @@ Grilele stau în `content/`, câte un fișier pentru fiecare materie. Adaugi o g
 - Fiecare variantă greșită are `deCe`. Cea corectă nu, pentru că are `explicatie`. Site-ul nu le arată deocamdată.
 - Indicii se scriu `H~2~O`, exponenții `Cu^2+^`, iar fracțiile `{U|R}`.
 - Un desen se pune la `desen`, ca imagine mică scrisă în text: `data:image/png;base64,…`.
-- Grilele demonstrative au în plus `"demonstrativa": true`.
+- Grilele demonstrative au în plus `"demonstrativa": true`. Se văd numai la materiile care nu au încă altele.
 - Un capitol nou apare singur în site. Pentru o materie nouă, adaugi fișierul și îl treci în `src/lib/content.ts`. Culoarea ei se alege în `src/app/globals.css`, iar iconița în `src/components/icons.tsx`.
+
+Grilele scrise după manualul de biologie stau în `content/manual/`, câte un fișier de capitol, o grilă pe rând. În loc de explicații au pagina din manual, la `loc`, iar sursa se scrie o singură dată, la începutul fișierului.
 
 Site-ul se actualizează singur: când modificarea ajunge pe GitHub, grilele sunt verificate, iar versiunea nouă apare în câteva minute. Dacă o grilă este scrisă greșit, rămâne versiunea dinainte, iar în pagina **Actions** scrie care este problema.
 
@@ -43,7 +45,7 @@ Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culeger
 
 La `/admin`, administratorul încarcă un test sau o carte, ca PDF sau poze. AI-ul scoate grilele, le pune pe materii și capitole și propune răspunsul corect. Administratorul le compară cu pagina originală, le corectează, le aprobă și apasă „Publică pe site”.
 
-Cu „Rezolvă”, administratorul lucrează din contul lui grilele unei cărți, pe capitole, ca pe site. Cât este intrat în cont, le găsește și pe pagina principală, în locul celor publice de la aceeași materie. Ceilalți vizitatori nu le văd, iar cele dintr-un document „Doar pentru mine” nu ajung niciodată publice.
+Cu „Rezolvă”, administratorul lucrează din contul lui grilele unei cărți, pe capitole, ca pe site. Cât este intrat în cont, le găsește și pe pagina principală, lângă cele publice de la aceeași materie. Ceilalți vizitatori nu le văd, iar cele dintr-un document „Doar pentru mine” nu ajung niciodată publice.
 
 - Contul, paginile și grilele neverificate stau într-un proiect Supabase, vizibile doar administratorului. Regulile sunt în `supabase/migrations/`.
 - Cheile Groq și GitHub stau numai în Supabase, la **Edge Functions → Secrets**: `GROQ_API_KEY` și `GITHUB_TOKEN_SITE`.
@@ -93,7 +95,8 @@ Paginile se pregătesc dinainte, ca fișiere simple, deci site-ul merge pe orice
 | `npm run dev` | pornește site-ul pentru lucru, cu modificările vizibile imediat |
 | `npm test` | verifică grilele și regulile site-ului, sub o secundă |
 | `npm run build` | pregătește paginile în `out/` |
-| `npm run test:site` | verifică site-ul și administrarea în Microsoft Edge, pe telefon, tabletă și calculator |
+| `npm run test:site` | verifică site-ul și administrarea în Microsoft Edge, pe telefon, tabletă și calculator, cu zece grile de probă |
+| `npm run test:complet` | la fel, pe site-ul cu toate grilele publice, așa cum ajunge la elevi |
 | `npm run test:db` | verifică baza de date și funcția de pe server a administrării |
 | `npm run typecheck`, `npm run lint` | verifică codul |
 
