@@ -6,7 +6,7 @@ import { useShelf } from '@/lib/admin/shelf';
 import { solveHref } from '@/lib/links';
 import type { Subject } from '@/lib/model';
 import { formatNumber, fraction, questionCount, redoLabel, tally } from '@/lib/model';
-import { forgetAnswers, scoreOf, useProgress, useReady } from '@/lib/progress';
+import { startAgain, scoreOf, useProgress, useReady } from '@/lib/progress';
 import { Button, LinkButton } from './button';
 import { ScoreCircle } from './circle';
 import { SubjectIcon } from './icons';
@@ -29,7 +29,7 @@ export function ContinueCard({ subjects: open, first }: { subjects: Subject[]; f
   /** Dintr-o carte din cont se ține minte doar capitolul, care apare ca titlu. */
   const placeOf = (id: string) => { const c = chapterOf(id); return `Ai rămas la ${c.href ? c.subject.name : c.name}, grila ${c.ids.indexOf(id) + 1}`; };
   const next = chapters.find((c) => c.ids.some((id) => !answers[id]));
-  const restart = (gone: string[]) => { forgetAnswers(gone); router.push(hrefOf(gone[0])); };
+  const restart = (gone: string[]) => { startAgain(gone); router.push(hrefOf(gone[0])); };
 
   const content = !own && !score.solved && !here ? { subject: chapterOf(first.id).subject.slug, where: 'Prima grilă', title: first.stem, action: <LinkButton href={hrefOf(first.id)}>Începe</LinkButton> }
     : here && !answers[here.id] ? { subject: chapterOf(here.id).subject.slug, where: placeOf(here.id), title: here.stem, action: <LinkButton href={hrefOf(here.id)}>Continuă</LinkButton> }

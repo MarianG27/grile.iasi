@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { answerExam, finishExam, forgetExam, useAttempts, type Attempt } from '@/lib/attempts';
+import { answerExam, dropExam, finishExam, latestOf, useAttempts, type Attempt } from '@/lib/attempts';
 import type { ExamInfo } from '@/lib/content';
 import { examTime } from '@/lib/exam';
 import { questionCount, type Question } from '@/lib/model';
@@ -20,15 +20,17 @@ export const Exam = (props: Props) => <Suspense fallback={<ExamView {...props} a
 const AskedExam = (props: Props) => <ExamView {...props} asked={useSearchParams().get('grila')} />;
 
 function ExamView({ info, number, questions, asked }: Props & { asked: string | null }) {
-  const ready = useReady(), attempt = useAttempts()[number];
+  const ready = useReady(), latest = latestOf(useAttempts(), number);
   // Fals la deschiderea paginii, când cursorul rămâne unde este. Adevărat după prima trecere de la un ecran al testului la altul.
   const [arrived, setArrived] = useState(false);
+  // Dat din nou, testul pleacă iar de la început. Încercarea de dinainte rămâne în istoric.
+  const [again, setAgain] = useState(false), attempt = again ? undefined : latest;
   const pass = (act: () => void) => () => { setArrived(true); act(); };
   return (
     <div data-await={ready ? undefined : ''}>
-      {!attempt ? <ExamStart info={info} number={number} arrived={arrived} onStart={() => setArrived(true)} />
+      {!attempt ? <ExamStart info={info} number={number} arrived={arrived} onStart={pass(() => setAgain(false))} />
         : attempt.end === null ? <Running number={number} questions={questions} attempt={attempt} arrived={arrived} onEnd={pass(() => finishExam(number, questions))} />
-        : <ExamResult number={number} questions={questions} attempt={attempt} asked={asked} arrived={arrived} onRestart={pass(() => forgetExam(number))} />}
+        : <ExamResult number={number} questions={questions} attempt={attempt} asked={asked} arrived={arrived} onRestart={pass(() => setAgain(true))} />}
     </div>
   );
 }
@@ -62,7 +64,7 @@ function Running({ number, questions, attempt: { answers, start }, arrived, onEn
         }
         status="" source={false}
       />
-      {asking && <FinishDialog given={given} total={questions.length} onClose={() => setAsking(false)} onFinish={() => { if (given) onEnd(); else { forgetExam(number); router.push('/test/'); } }} />}
+      {asking && <FinishDialog given={given} total={questions.length} onClose={() => setAsking(false)} onFinish={() => { if (given) onEnd(); else { dropExam(number); router.push('/test/'); } }} />}
     </>
   );
 }

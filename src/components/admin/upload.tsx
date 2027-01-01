@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { AdminError, type AdminApi, type DocumentRow, type Rights } from '@/lib/admin/api';
+import { type AdminApi, type DocumentRow, type Rights } from '@/lib/admin/api';
+import { CloudError } from '@/lib/cloud';
 import { FileProblem, openFiles, type Opened } from '@/lib/admin/pages';
 import { count } from '@/lib/model';
 import { Button } from '../button';
@@ -52,7 +53,7 @@ export function UploadForm({ api, resume, onDone }: { api: AdminApi; resume?: Do
       chosen.opened.close();
       setChosen(null);
       onDone();
-    } catch (e) { setProblem(`${e instanceof AdminError || e instanceof FileProblem ? e.message : 'Încărcarea s-a oprit.'} Paginile urcate până acum au rămas salvate.`); onDone(); }
+    } catch (e) { setProblem(`${e instanceof CloudError || e instanceof FileProblem ? e.message : 'Încărcarea s-a oprit.'} Paginile urcate până acum au rămas salvate.`); onDone(); }
     setSent(null);
   };
 

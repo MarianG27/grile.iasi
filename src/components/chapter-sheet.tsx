@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { solveHref } from '@/lib/links';
 import { redoLabel, type Chapter, type Filter } from '@/lib/model';
-import { forgetAnswers, scoreOf, useProgress, useReady } from '@/lib/progress';
+import { startAgain, scoreOf, useProgress, useReady } from '@/lib/progress';
 import { Button, LinkButton } from './button';
 import { Check, Cross } from './icons';
 import { bubbleOf, Legend, Sheet } from './sheet';
@@ -15,7 +15,7 @@ export function ChapterSheet({ chapter, filter }: { chapter: Chapter; filter: Fi
   const { ids } = chapter, { solved, correct, wrong } = scoreOf(ids, answers);
   const open = ids.findIndex((id) => !answers[id]), missed = ids.filter((id) => answers[id] && !answers[id].correct);
   const hrefOf = (i: number) => solveHref(filter, i, ids[i]);
-  const redo = () => { forgetAnswers(missed); router.push(hrefOf(ids.indexOf(missed[0]))); };
+  const redo = () => { startAgain(missed); router.push(hrefOf(ids.indexOf(missed[0]))); };
   return (
     <div className="grid gap-5 lg:card lg:px-7 lg:pt-6 lg:pb-7" data-await={ready ? undefined : ''}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">

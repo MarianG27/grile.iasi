@@ -9,7 +9,9 @@ Site pentru rezolvarea grilelor de admitere la Medicină, UMF „Grigore T. Popa
 
 Cu „Copiază grila” orice grilă rezolvată se poate lipi într-un AI, ca să o explice.
 
-Merge direct în browser, pe telefon, tabletă și calculator. Nu trebuie instalat nimic și nu trebuie cont: progresul se salvează în browserul fiecărui elev.
+Merge direct în browser, pe telefon, tabletă și calculator. Nu trebuie instalat nimic și nu trebuie cont: progresul se salvează în browserul fiecărui elev. Cine intră cu Google îl are pe orice dispozitiv.
+
+Pagina **Statistici** arată cât ai lucrat, cât de bine, câte zile la rând, scorurile testelor și cum merge fiecare capitol.
 
 Proiect independent, fără legătură oficială cu universitatea. Grilele sunt scrise pentru acest site și nu sunt subiecte de examen. Cele de biologie urmează manualul „Anatomie și fiziologie umană pentru admitere la facultățile de medicină” (B. Krumhardt, I. E. Alcamo, 2022): enunțurile și variantele sunt noi, iar sub fiecare grilă scrie pagina la care se găsește răspunsul. La chimie și la fizică sunt, deocamdată, câte trei grile demonstrative.
 
@@ -48,6 +50,23 @@ Site-ul se actualizează singur: când modificarea ajunge pe GitHub, grilele sun
 
 Publică doar grile scrise de tine sau pentru care ai acordul autorului. Culegerile din librării au drepturi de autor.
 
+## Conturile elevilor
+
+Contul este facultativ și se face singur la prima intrare cu Google, fără parolă. În el se salvează răspunsurile și testele, cu data lor. Numele, emailul și poza vin de la Google. Ce se păstrează și cum se șterge scrie pe pagina `/confidentialitate/`.
+
+- Răspunsurile se salvează întâi în browser, deci merge și fără internet. `src/lib/sync.ts` le trimite în cont și aduce ce s-a făcut pe alte dispozitive.
+- Fiecare elev își vede numai rândurile lui. Regula este în baza de date, în `supabase/migrations/`, și este verificată de `npm run test:db`.
+- Un răspuns dat nu se mai schimbă și nu se șterge când reiei grila. Statistica se calculează din tot istoricul, în `src/lib/stats.ts`.
+
+Ca să pornești conturile, o singură dată:
+
+1. În [Google Auth Platform](https://console.cloud.google.com/auth/overview), fă un proiect și completează numele aplicației și emailul de contact. La **Audience** alege **External**, apoi apasă **Publish app**.
+2. La **Clients**, apasă **Create client**, alege **Web application** și, la **Authorized redirect URIs**, pune adresa paginii de cont, exact așa: `https://mariang27.github.io/grile.iasi/cont/`. Nu este nevoie de altă adresă sau de cheia secretă.
+3. Pune „Client ID” pe GitHub, la **Settings → Secrets and variables → Actions → Variables**, cu numele `GOOGLE_CLIENT_ID`, și în `supabase/config.toml`, la `[auth.external.google]`. Este public.
+4. Trimite baza și setările la Supabase, cu comenzile de la Administrarea.
+
+Fără `GOOGLE_CLIENT_ID`, site-ul merge la fel, iar pagina arată doar statistica de pe dispozitiv.
+
 ## Administrarea
 
 La `/admin`, administratorul încarcă un test sau o carte, ca PDF sau poze. AI-ul scoate grilele, le pune pe materii și capitole și propune răspunsul corect. Administratorul le compară cu pagina originală, le corectează, le aprobă și apasă „Publică pe site”.
@@ -72,7 +91,12 @@ Instalarea pe un proiect Supabase nou, o singură dată:
    ```
 
 3. Pune cheile Groq și GitHub în Supabase, la **Edge Functions → Secrets**.
-4. Fă-ți contul din panoul Supabase, la **Authentication → Users → Add user**. Primul cont devine administrator, iar din site nu se poate înscrie nimeni.
+4. Intră o dată pe site cu Google. Apoi, în panoul Supabase, la **SQL Editor**, rulează comanda de mai jos, cu emailul tău. Niciun cont nu devine singur administrator.
+
+   ```
+   insert into public.admins (user_id) select id from auth.users where email = 'EMAIL';
+   ```
+
 5. Pe GitHub, la **Settings → Secrets and variables → Actions → Variables**, pune `SUPABASE_URL` și `SUPABASE_PUBLISHABLE_KEY`. Sunt publice, făcute să se vadă în site.
 
 ## Pentru cine lucrează la cod
@@ -87,10 +111,10 @@ npm start
 | Folder | Ce conține |
 | --- | --- |
 | `content/` | grilele, separate de aspectul site-ului |
-| `src/lib/` | citirea grilelor, progresul, regulile testului de admitere |
-| `src/app/` | paginile: acasă, capitole, rezolvare, test |
-| `src/components/` | elementele vizuale; `player/` este ecranul unei grile, `exam/` testul de admitere |
-| `supabase/` | administrarea: baza de date și funcția care citește documentele |
+| `src/lib/` | citirea grilelor, progresul, statistica, regulile testului de admitere, legătura cu contul |
+| `src/app/` | paginile: acasă, capitole, rezolvare, test, statistici și cont |
+| `src/components/` | elementele vizuale; `player/` este ecranul unei grile, `exam/` testul de admitere, `stats/` statistica și contul |
+| `supabase/` | baza de date, cu regulile conturilor, și funcția care citește documentele |
 | `scripts/` | pornirea site-ului și cititorul care lucrează pe calculator |
 | `content-local/` | grile din cărți cu drepturi rezervate, văzute doar pe site-ul pornit pe calculator; nu intră în Git |
 | `tests/` | verificările pentru grile, site și administrare |

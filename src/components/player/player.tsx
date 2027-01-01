@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import type { NextStep, QuestionSet } from '@/lib/content';
 import { askFor, listHref } from '@/lib/links';
 import type { Filter, Label } from '@/lib/model';
-import { forgetAnswers, rememberPlace, saveAnswer, useProgress, useReady, type Resume } from '@/lib/progress';
+import { startAgain, rememberPlace, saveAnswer, useProgress, useReady, type Resume } from '@/lib/progress';
 import { TextLink } from '../button';
 import { SubjectIcon } from '../icons';
 import { plainText } from '../rich-text';
@@ -78,7 +78,7 @@ function PlayerView({ set, next, home, asked }: Props & { asked: string | null }
     rememberPlace(target < 0 ? null : place(target));
   };
   const restart = (ids: string[]) => {
-    forgetAnswers(ids);
+    startAgain(ids);
     setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !ids.includes(id))));
     go(questions.findIndex((q) => ids.includes(q.id)));
   };

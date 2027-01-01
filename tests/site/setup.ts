@@ -9,7 +9,7 @@ declare module 'vitest' {
 }
 const root = path.resolve(import.meta.dirname, '../..');
 /** O adresă care nu există: în teste, cererile către ea primesc răspuns de la baza pornită în memorie. */
-const SUPABASE = { NEXT_PUBLIC_SUPABASE_URL: 'https://proba.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_proba' };
+const SUPABASE = { NEXT_PUBLIC_SUPABASE_URL: 'https://proba.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_proba', NEXT_PUBLIC_GOOGLE_CLIENT_ID: 'proba.apps.googleusercontent.com' };
 
 export default async function setup(project: TestProject) {
   // Cu SITE_URL se verifică site-ul deja publicat, la adresa lui.

@@ -15,7 +15,7 @@ const states = (page: Page) => sheet(page).evaluateAll((all) => all.map((e) => e
 const at = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
 const dialog = (page: Page) => page.getByRole('dialog');
 /** Un test început acum `ago` milisecunde, cu răspunsuri la primele grile. */
-const started = (ago: number, answers: Label[] = []): { 1: Attempt } => ({ 1: { start: Date.now() - ago, end: null, correct: 0, answers: Object.fromEntries(answers.map((l, i) => [EXAM[i].id, l])) } });
+const started = (ago: number, answers: Label[] = [], change: Partial<Attempt> = {}): { attempts: Attempt[] } => ({ attempts: [{ number: 1, size: EXAM.length, start: Date.now() - ago, end: null, correct: 0, answers: Object.fromEntries(answers.map((l, i) => [EXAM[i].id, l])), ...change }] });
 
 describe('testul de admitere', () => {
   it('de pe prima pagină până la greșeli, fără să spună nimic înainte de sfârșit', async () => {
@@ -63,11 +63,11 @@ describe('testul de admitere', () => {
     await button(page, 'Înapoi la rezultat').click();
     await at(page, 'Ai terminat testul.');
     expect(pathOf(page)).toBe('/test/1/');
-    // Testul are evidența lui: progresul de pe capitole rămâne neatins.
-    expect(await saved(page)).toEqual({ answers: {}, resume: null });
+    // Progresul de pe capitole rămâne neatins, dar cele opt răspunsuri intră în statistică.
+    expect(await saved(page)).toMatchObject({ answers: {}, resume: null, tries: 8, right: 7 });
   });
   it('butonul Înapoi al telefonului închide greșeala, nu testul', async () => {
-    const page = await open('/test/1/', { ...PHONE, exams: { 1: { ...started(LIMIT)[1], end: Date.now(), answers: { [EXAM[0].id]: wrong(0) } } } });
+    const page = await open('/test/1/', { ...PHONE, exams: started(LIMIT + 1000, [wrong(0)], { end: Date.now() }) });
     await at(page, 'Timpul s-a terminat.');
     await sheet(page).nth(6).tap();
     await at(page, stem(6));
@@ -95,7 +95,7 @@ describe('testul de admitere', () => {
     // Un răspuns se poate schimba până la sfârșit.
     await sheet(page).nth(2).click();
     await pick(page, 'E');
-    expect((await savedExams(page))[1].answers[EXAM[2].id]).toBe('E');
+    expect((await savedExams(page))[0].answers[EXAM[2].id]).toBe('E');
   });
   it('când trece timpul, se încheie singur', async () => {
     const page = await open('/test/1/', { exams: started(LIMIT - 2500, [EXAM[0].correct]) });
@@ -103,7 +103,7 @@ describe('testul de admitere', () => {
     expect(await page.getByRole('timer').innerText()).toMatch(/^0:00:0[123]$/);
     await see(page, 'Timpul s-a terminat.');
     await see(page, /^Testul 1: 1 din 10 corecte, în 20\s+min\.$/);
-    expect((await savedExams(page))[1]).toMatchObject({ correct: 1 });
+    expect((await savedExams(page))[0]).toMatchObject({ correct: 1 });
   });
   it('dacă timpul a trecut cât site-ul era închis, rămâne ce ai răspuns', async () => {
     const exams = started(24 * 60 * 60_000, [EXAM[0].correct, EXAM[1].correct]), page = await open('/', { exams });
@@ -113,15 +113,16 @@ describe('testul de admitere', () => {
     await see(page, 'Timpul s-a terminat. Vezi cum te-ai descurcat.');
     await link(page, 'Vezi rezultatul').click();
     await at(page, 'Timpul s-a terminat.');
-    expect((await savedExams(page))[1]).toMatchObject({ correct: 2, end: exams[1].start + LIMIT });
-    // Testele date rămân în listă, iar cel de acum se poate da din nou.
+    expect((await savedExams(page))[0]).toMatchObject({ correct: 2, end: exams.attempts[0].start + LIMIT });
+    // Testele date rămân în listă și în istoric, iar cel de acum se poate da din nou.
     await link(page, 'Alt test').click();
     await page.getByRole('link', { name: /^2\/10 corecte\s*Testul 1/ }).click();
     await button(page, 'Dă din nou acest test').click();
     await at(page, 'Test de admitere');
-    expect(await savedExams(page)).toEqual({});
+    expect((await savedExams(page)).length).toBe(1);
     await button(page, 'Începe testul').click();
     await at(page, stem(0));
+    expect((await savedExams(page)).map((a) => a.end === null)).toEqual([false, true]);
   });
   it('un test fără niciun răspuns se poate lăsa baltă', async () => {
     const page = await open('/test/1/', { exams: started(1000) });
@@ -129,7 +130,7 @@ describe('testul de admitere', () => {
     await see(page, 'Renunți la test?');
     await dialog(page).getByRole('button', { name: 'Renunță' }).click();
     await at(page, 'Test de admitere');
-    expect([pathOf(page), await savedExams(page)]).toEqual(['/test/', {}]);
+    expect([pathOf(page), await savedExams(page)]).toEqual(['/test/', []]);
   });
   it('merge numai din tastatură, iar un Enter în plus nu îl termină', async () => {
     const page = await open('/test/1/', { exams: started(1000) });
@@ -144,7 +145,7 @@ describe('testul de admitere', () => {
     await dialog(page).waitFor();
     await page.keyboard.press('Enter');
     await page.keyboard.press('a');
-    expect([await dialog(page).count(), (await savedExams(page))[1].end, (await states(page))[9]]).toEqual([1, null, 'fără răspuns']);
+    expect([await dialog(page).count(), (await savedExams(page))[0].end, (await states(page))[9]]).toEqual([1, null, 'fără răspuns']);
     await page.keyboard.press('Escape');
     await dialog(page).waitFor({ state: 'hidden' });
     await page.keyboard.press('a');

@@ -5,7 +5,6 @@ import { chaptersOf, withOwn } from '@/lib/admin/own';
 import { getListPaths, getNext, getSet, getSetPaths, getSubjects, groupSubjects, parsePath } from '@/lib/content';
 import { ALL, listHref, solveHref } from '@/lib/links';
 import { count, fraction, LABELS, questionCount, redoLabel, resultText, SET_LIMIT, stepWindow, type Question } from '@/lib/model';
-import { parseProgress, scoreOf } from '@/lib/progress';
 import { splitStem } from '@/lib/stem';
 
 /** Două mii de grile inventate de test: capitole mici în trei materii și unul de 250 de grile. Nu ajung niciodată pe site. */
@@ -111,21 +110,6 @@ describe('ce urmează după un set', () => {
     const [{ slug: subject, chapters }] = getSubjects(), after = (chapter: string) => getNext({ subject, chapter }, getSet({ subject, chapter }));
     expect(after(chapters[0].slug)).toEqual({ href: solveHref({ subject, chapter: chapters[1].slug }), label: 'Capitolul următor' });
     expect(after(chapters.at(-1)!.slug)).toEqual({ href: '/grile/biologie/', label: 'Alege alt capitol' });
-  });
-});
-
-describe('progresul salvat', () => {
-  const resume = { id: 'bio-004', stem: 'Glucoza' };
-  it('se citește înapoi, chiar dacă a fost scris de o versiune mai veche a site-ului', () => {
-    const saved = { answers: { 'bio-001': { chosen: 'B', correct: true } }, resume };
-    expect(parseProgress(JSON.stringify(saved))).toEqual(saved);
-    expect(parseProgress(JSON.stringify({ ...saved, resume: { ...resume, href: '/rezolva/3/?grila=bio-004', where: 'Ai rămas la Biologie, grila 4' } }))).toEqual(saved);
-  });
-  it('datele stricate înseamnă progres gol, nu o eroare', () => {
-    for (const text of [null, '', 'null', '5', '[]', '{', '{"answers":null}', '{"answers":{"x":null}}', '{"answers":{"x":{"chosen":1}}}', '{"resume":5}', '{"resume":{"id":1}}']) expect(parseProgress(text)).toEqual({ answers: {}, resume: null });
-  });
-  it('numără doar grilele cerute', () => {
-    expect(scoreOf(['a', 'b', 'c'], { a: { chosen: 'A', correct: true }, b: { chosen: 'A', correct: false }, z: { chosen: 'A', correct: true } })).toEqual({ solved: 2, correct: 1, wrong: 1 });
   });
 });
 

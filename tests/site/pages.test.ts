@@ -260,14 +260,14 @@ describe('legături', () => {
   it('paginile au titluri proprii', async () => {
     const page = await open('/');
     const titles: string[] = [];
-    for (const at of ['/', '/grile/', '/grile/fizica/', '/grile/fizica/termodinamica/', '/rezolva/biologie/sistemul-nervos/', '/test/', '/test/1/', '/nu-exista']) { await page.goto(to(at)); titles.push(await page.title()); }
-    expect(titles).toEqual(['Grile Iași: admiterea la Medicină, UMF Iași', 'Alege capitolul · Grile Iași', 'Fizică pe capitole · Grile Iași', 'Termodinamică · Grile Iași', 'Rezolvă: sistemul nervos · Grile Iași', 'Test de admitere · Grile Iași', 'Testul 1 · Grile Iași', 'Pagina nu există · Grile Iași']);
+    for (const at of ['/', '/grile/', '/grile/fizica/', '/grile/fizica/termodinamica/', '/rezolva/biologie/sistemul-nervos/', '/test/', '/test/1/', '/cont/', '/confidentialitate/', '/nu-exista']) { await page.goto(to(at)); titles.push(await page.title()); }
+    expect(titles).toEqual(['Grile Iași: admiterea la Medicină, UMF Iași', 'Alege capitolul · Grile Iași', 'Fizică pe capitole · Grile Iași', 'Termodinamică · Grile Iași', 'Rezolvă: sistemul nervos · Grile Iași', 'Test de admitere · Grile Iași', 'Testul 1 · Grile Iași', 'Statistici și cont · Grile Iași', 'Ce păstrăm despre tine · Grile Iași', 'Pagina nu există · Grile Iași']);
   });
   it('nu cere nimic de pe alte site-uri', async () => {
     const page = await open('/nu-exista');
     const outside: string[] = [];
     page.on('request', (r) => { if (!r.url().startsWith(inject('baseUrl')) && !r.url().startsWith('data:')) outside.push(r.url()); });
-    for (const at of ['/', '/grile/', '/rezolva/biologie/sistemul-nervos/', '/test/1/']) { await page.goto(to(at)); await page.waitForLoadState('networkidle'); }
+    for (const at of ['/', '/grile/', '/rezolva/biologie/sistemul-nervos/', '/test/1/', '/cont/']) { await page.goto(to(at)); await page.waitForLoadState('networkidle'); }
     expect(outside).toEqual([]);
   });
 });

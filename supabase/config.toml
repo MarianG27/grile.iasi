@@ -1,9 +1,21 @@
-# Setările proiectului Supabase al administrării. Nu conține chei: adresa de mai jos se vede oricum în site.
+# Setările proiectului Supabase al site-ului. Nu conține chei: tot ce este aici se vede oricum în site.
 project_id = "grile"
 
 [auth]
-# Un singur cont, al administratorului, făcut din panoul Supabase. Din site nu se poate înscrie nimeni.
-enable_signup = false
+# Orice elev își poate face cont, dar numai cu Google: regula este mai jos, la before_user_created.
+# Administratorul se face separat, din panoul Supabase: vezi README.
+enable_signup = true
+site_url = "https://mariang27.github.io/grile.iasi/"
+
+[auth.external.google]
+# Codul site-ului la Google. Este public. Pagina primește de la Google o dovadă semnată, deci nu este nevoie de o cheie secretă.
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = ""
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/only_google"
 
 [db.vault]
 # Adresa la care ceasul din baza de date cheamă funcția. La alt proiect Supabase, se schimbă aici.

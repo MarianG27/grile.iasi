@@ -17,9 +17,9 @@ const useLeft = (end: number) => useSyncExternalStore(everySecond, () => Math.ma
 
 /** Testul început, dacă există unul: numărul lui, câte răspunsuri are și cât timp a mai rămas. */
 export function useRunning(info: ExamInfo) {
-  const attempts = useAttempts(), number = Object.keys(attempts).find((n) => attempts[n].end === null && Number(n) <= info.total);
-  const left = useLeft(number ? attempts[number].start + examTime(info.size) : 0);
-  return number ? { number, left, given: Object.keys(attempts[number].answers).length } : null;
+  const attempt = useAttempts().findLast((a) => a.end === null && a.number <= info.total);
+  const left = useLeft(attempt ? attempt.start + examTime(attempt.size) : 0);
+  return attempt ? { number: attempt.number, left, given: Object.keys(attempt.answers).length } : null;
 }
 
 const SOON = 5 * 60_000;

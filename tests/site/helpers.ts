@@ -1,12 +1,14 @@
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, inject } from 'vitest';
 import { plainText } from '@/components/rich-text';
-import type { Attempts } from '@/lib/attempts';
+import { parseExams, type Attempt } from '@/lib/attempts';
 import { getSet } from '@/lib/content';
 import { ALL, solveHref } from '@/lib/links';
+import { fold, type Answer, type State } from '@/lib/log';
 import type { Label } from '@/lib/model';
-import type { Progress } from '@/lib/progress';
+import { parseSaved, type Resume } from '@/lib/progress';
 import { EXAMS_KEY, STORAGE_KEY } from '@/lib/storage-key';
+import { connectGoogle } from './google';
 
 /** Grilele de pe site, cu enunțul așa cum se vede pe ecran. */
 export const QUESTIONS = getSet(ALL).questions.map((q) => ({ ...q, stem: plainText(q.stem) }));
@@ -16,6 +18,9 @@ export function solveAt(id: string) {
   return solveHref(filter, getSet(filter).questions.findIndex((q) => q.id === id), id);
 }
 export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+/** Progresul, așa cum îl scria prima versiune a site-ului. Se citește și astăzi, deci testele pornesc de la el. */
+export type OldProgress = { answers: Record<string, Answer>; resume: Resume | null };
 
 let browser: Browser;
 /** Erorile apărute în pagină în timpul testelor. La final trebuie să nu fie niciuna. */
@@ -30,15 +35,16 @@ export function withBrowser() {
 /** Adresa întreagă a unei pagini din site. */
 export const to = (at: string) => inject('baseUrl') + at;
 /** Deschide o pagină ca un elev nou sau ca unul care are deja progres (`saved`) ori teste de admitere (`exams`). */
-export async function open(at = '/', { saved, exams, ...options }: BrowserContextOptions & { saved?: Progress | string; exams?: Attempts } = {}): Promise<Page> {
+export async function open(at = '/', { saved, exams, ...options }: BrowserContextOptions & { saved?: OldProgress | string; exams?: { attempts: Attempt[] } } = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ro-RO', ...options });
   for (const [key, value] of [[STORAGE_KEY, saved], [EXAMS_KEY, exams]] as const) if (value) await context.addInitScript(([name, text]) => { if (!localStorage.getItem(name)) localStorage.setItem(name, text); }, [key, typeof value === 'string' ? value : JSON.stringify(value)]);
   // Ce se copiază rămâne în pagină: testele nu ating clipboardul calculatorului pe care rulează.
   await context.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } }); });
+  await connectGoogle(context);
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !m.location().url.includes('.supabase.co/')) errors.push(`${page.url()}: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !/\.supabase\.co\/|accounts\.google\.com\//.test(m.location().url)) errors.push(`${page.url()}: ${m.text()}`); });
   // O bucată de site care lipsește nu oprește pagina, dar o încetinește. Singura adresă greșită are voie să fie cea cerută de test.
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('nu-exista') && !r.url().includes('.supabase.co/')) errors.push(`${r.status()}: ${r.url()}`); });
   await page.goto(to(at));
@@ -52,12 +58,13 @@ export const ready = (page: Page) => page.waitForFunction(() => {
 });
 
 /** Răspunsuri salvate: la grilele din `wrong` greșit, la celelalte corect. */
-export const answered = (ids: string[], wrong: string[] = []): Progress => ({
+export const answered = (ids: string[], wrong: string[] = []): OldProgress => ({
   resume: null,
   answers: Object.fromEntries(QUESTIONS.filter((q) => ids.includes(q.id)).map((q) => [q.id, wrong.includes(q.id) ? { chosen: q.options.find((o) => o.label !== q.correct)!.label, correct: false } : { chosen: q.correct, correct: true }])),
 });
-export const savedExams = (page: Page): Promise<Attempts> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), EXAMS_KEY);
-export const saved = (page: Page): Promise<Progress> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{"answers":{},"resume":null}'), STORAGE_KEY);
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+export const savedExams = async (page: Page) => parseExams(await stored(page, EXAMS_KEY)).attempts;
+export const saved = async (page: Page): Promise<State & { resume: Resume | null }> => { const { log, resume } = parseSaved(await stored(page, STORAGE_KEY)); return { ...fold(log), resume }; };
 
 export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? null);
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).locator('visible=true');

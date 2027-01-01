@@ -33,6 +33,8 @@
   --color-wrong: #c4302b;
   --color-wrong-soft: #fbe7e5;
   --color-wrong-line: #e9a7a2;
+  /* Greșelile din grafic: se deosebesc de verde și de cine confundă roșul cu verdele. */
+  --color-wrong-bar: #e58a80;
 
   --text-*: initial;
   --text-small: 0.8125rem;

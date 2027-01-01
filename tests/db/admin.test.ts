@@ -30,13 +30,11 @@ describe('cine are acces', () => {
     expect(await as(other, `delete from documents returning id`)).toEqual([]);
     expect((await as(admin, 'select id from questions')).length).toBeGreaterThan(0);
   });
-  it('primul cont făcut în panoul Supabase este administrator; după ce își șterge contul, următorul îi ia locul', async () => {
+  it('un cont nou nu devine niciodată singur administrator, nici după ce administratorul își șterge contul', async () => {
     const fresh = await openDatabase(), who = async () => (await fresh.look<{ email: string }>('select email from admins join auth.users on id = user_id')).map((r) => r.email);
     expect(await who()).toEqual(['admin@exemplu.ro']);
-    await fresh.owner(`insert into documents (title, page_count) values ('Rămâne', 1); delete from auth.users where email = 'admin@exemplu.ro'`);
-    expect(await who()).toEqual([]);
-    await fresh.owner(`insert into auth.users (email) values ('nou@exemplu.ro'), ('dupa@exemplu.ro')`);
-    expect([await who(), await fresh.look('select title from documents')]).toEqual([['nou@exemplu.ro'], [{ title: 'Rămâne' }]]);
+    await fresh.owner(`insert into documents (title, page_count) values ('Rămâne', 1); delete from auth.users where email = 'admin@exemplu.ro'; insert into auth.users (email) values ('nou@exemplu.ro')`);
+    expect([await who(), await fresh.look('select title from documents')]).toEqual([[], [{ title: 'Rămâne' }]]);
   }, 60_000);
   it('nimeni nu se poate face singur administrator', async () => {
     for (const user of [other, admin]) expect(await refused(as(user, 'insert into admins values ($1)', [other]))).toMatch(/permission denied/);

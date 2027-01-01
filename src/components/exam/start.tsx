@@ -20,7 +20,7 @@ export function ExamStart({ info, number, arrived, onStart }: { info: ExamInfo; 
   const router = useRouter(), running = useRunning(info), { heading } = useArrival(number, arrived), soon = running?.number ?? number;
   // Ceasul pornește la apăsare, deci grilele trebuie să fie deja descărcate.
   useEffect(() => { if (!onStart) router.prefetch(examHref(soon)); }, [router, onStart, soon]);
-  const start = () => { startExam(number); if (onStart) onStart(); else router.push(examHref(number)); };
+  const start = () => { startExam(number, info.size); if (onStart) onStart(); else router.push(examHref(number)); };
   const facts = [
     { Icon: Clock, text: `${duration(examTime(info.size))}, câte două minute de grilă, ca la examen` },
     { Icon: Check, text: 'Treci peste o grilă și te întorci la ea oricând' },

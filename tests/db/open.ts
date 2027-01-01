@@ -5,13 +5,13 @@ import { PGlite, type Transaction } from '@electric-sql/pglite';
 
 /** Ce există deja pe Supabase și nu face parte din migrații. */
 const SUPABASE = `
-  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-  create schema auth; create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin;
+  create schema auth; create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
   create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text);
   alter table storage.objects enable row level security;
-  grant usage on schema auth, public, storage to anon, authenticated; grant select, insert, update, delete on storage.objects to anon, authenticated;
+  grant usage on schema auth, public, storage to anon, authenticated; grant usage on schema public to supabase_auth_admin; grant select, insert, update, delete on storage.objects to anon, authenticated;
   create schema extensions;
   create schema vault; create table vault.decrypted_secrets (name text unique, decrypted_secret text, description text);
   create function vault.create_secret(new_secret text, new_name text, new_description text default '') returns void language sql as $$ insert into vault.decrypted_secrets values (new_name, new_secret, new_description) $$;
@@ -30,6 +30,8 @@ export async function openDatabase({ openByDefault = true } = {}) {
   for (const file of readdirSync(migrations).sort()) await db.exec(readFileSync(path.join(migrations, file), 'utf8').replace(/^create extension .*$/gm, ''));
   const { rows } = await db.query<{ id: string }>(`insert into auth.users (email) values ('admin@exemplu.ro'), ('altcineva@exemplu.ro') returning id`);
   const [admin, other] = rows.map((r) => r.id);
+  // Ca în README: administratorul se numește din panoul Supabase, după ce își face cont.
+  await db.query('insert into public.admins (user_id) values ($1)', [admin]);
   const run = <T>(role: string, user: string | null, query: string, values: unknown[]) => db.transaction(async (tx: Transaction) => {
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [user ? JSON.stringify({ sub: user }) : '']);
     await tx.exec(`set local role ${role}`);
@@ -44,6 +46,8 @@ export async function openDatabase({ openByDefault = true } = {}) {
     as: <T = Record<string, unknown>>(user: string | null, query: string, values: unknown[] = []) => run<T>(user ? 'authenticated' : 'anon', user, query, values),
     /** Ca funcția de pe server. */
     server: <T = Record<string, unknown>>(query: string, values: unknown[] = []) => run<T>('service_role', null, query, values),
+    /** Ca serviciul de conturi al lui Supabase. */
+    auth: <T = Record<string, unknown>>(query: string, values: unknown[] = []) => run<T>('supabase_auth_admin', null, query, values),
     refused: (work: Promise<unknown>) => work.then(() => 'a reușit', (e: Error) => e.message),
   };
 }

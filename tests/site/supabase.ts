@@ -1,9 +1,11 @@
-// Un Supabase în miniatură pentru teste: cererile paginii de administrare ajung la baza de date adevărată, pornită în memorie,
-// cu toate regulile ei, și la pasul de lucru adevărat. Simulate sunt doar internetul și răspunsurile AI-ului.
-import type { Route } from 'playwright-core';
+// Un Supabase în miniatură pentru teste: cererile paginilor ajung la baza de date adevărată, pornită în memorie,
+// cu toate regulile ei, și la pasul de lucru adevărat. Simulate sunt doar internetul, butonul Google și răspunsurile AI-ului.
+import { createHash } from 'node:crypto';
+import type { Page, Route } from 'playwright-core';
 import type { Ask } from '../../supabase/functions/_shared/groq.ts';
 import { workOnce } from '../../supabase/functions/_shared/work.ts';
 import { openDatabase, type Database } from '../db/open';
+import { connectGoogle, type Person } from './google';
 
 export const ADMIN = { email: 'admin@exemplu.ro', password: 'parola-de-proba' };
 export const OTHER = { email: 'altcineva@exemplu.ro', password: 'alta-parola' };
@@ -11,7 +13,7 @@ const HOST = 'https://proba.supabase.co';
 const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (user: string) => `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.semnatura`;
 const RPC_ARGS: Record<string, string[]> = { claim_questions: ['amount'], save_page: ['page', 'content', 'finished'], page_failed: ['page', 'message', 'retry_seconds', 'busy'], read_pages: ['document'], add_questions: ['document', 'drafts'], save_answers: ['answers'], questions_failed: ['ids', 'message', 'retry_seconds', 'busy'] };
-const OPERATORS: Record<string, string> = { eq: '=', neq: '<>', gt: '>' };
+const OPERATORS: Record<string, string> = { eq: '=', neq: '<>', gt: '>', gte: '>=' };
 const VALUES: Record<string, unknown> = { true: true, false: false };
 
 /** Poza dintr-un formular trimis de browser. */
@@ -31,26 +33,50 @@ export async function fakeSupabase(ask: Ask) {
   };
 
   /** Traduce cererile simple ale paginii în SQL, cu drepturile celui care întreabă. */
-  async function rest(user: string | null, table: string, params: URLSearchParams, method: string, body: unknown, single: boolean) {
+  async function rest(user: string | null, table: string, params: URLSearchParams, method: string, body: unknown, prefer: string) {
+    if (table.startsWith('rpc/')) { const args = Object.entries((body ?? {}) as object); const [row] = await db.as<{ out: unknown }>(user, `select ${table.slice(4)}(${args.map(([k], i) => `${k} => $${i + 1}`).join(', ')}) as out`, args.map(([, v]) => v)); return row.out; }
     const values: unknown[] = [];
     const add = (v: unknown) => `$${values.push(v)}`;
     const where = [...params].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)).map(([k, v]) => { const [, op, value] = /^(\w+)\.(.*)$/s.exec(v)!; return op === 'is' ? `${k} is null` : `${k} ${OPERATORS[op]} ${add(VALUES[value] ?? value)}`; });
     const filter = where.length ? ` where ${where.join(' and ')}` : '';
     const columns = params.get('select') ?? '*';
-    const row = (Array.isArray(body) ? body[0] : body) as Record<string, unknown> | null;
+    const rows = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];
     let query: string;
     if (method === 'GET') {
       const order = params.get('order')?.split(',').map((o) => { const [name, ...rest_] = o.split('.'); return `${name} ${rest_.includes('desc') ? 'desc' : 'asc'}${rest_.includes('nullslast') ? ' nulls last' : ''}`; }).join(', ');
       query = `select ${columns} from ${table}${filter}${order ? ` order by ${order}` : ''}${/* Ca la Supabase: cel mult 1.000 de rânduri odată, orice ai cere. */ ` limit ${Math.min(1000, Number(params.get('limit') ?? 1000))} offset ${Number(params.get('offset') ?? 0)}`}`;
     } else if (method === 'POST') {
-      const names = Object.keys(row!);
-      query = `insert into ${table} (${names.join(', ')}) values (${names.map((n) => add(row![n])).join(', ')})${params.get('on_conflict') ? ` on conflict (${params.get('on_conflict')}) do nothing` : ''} returning ${columns}`;
+      const names = Object.keys(rows[0]), conflict = params.get('on_conflict');
+      query = `insert into ${table} (${names.join(', ')}) values ${rows.map((r) => `(${names.map((n) => add(r[n])).join(', ')})`).join(', ')}${conflict ? ` on conflict (${conflict}) do nothing` : ''}${/* Fără drept de citire pe un rând, nici Supabase nu îl trimite înapoi. */ prefer.includes('return=representation') ? ` returning ${columns}` : ''}`;
     } else if (method === 'PATCH') {
-      const sets = Object.entries(row!).map(([k, v]) => `${k} = ${add(v)}`);
+      const sets = Object.entries(rows[0]).map(([k, v]) => `${k} = ${add(v)}`);
       query = `update ${table} set ${sets.join(', ')}${filter} returning ${columns}`;
     } else query = `delete from ${table}${filter} returning ${columns}`;
-    const rows = await db.as(user, query, values);
-    return single ? rows[0] : rows;
+    return db.as(user, query, values);
+  }
+
+  /** Cine apasă butonul Google. Testul îl schimbă după nevoie. */
+  const google = { person: { email: 'ana@exemplu.ro', name: 'Ana Pop' } as Person };
+  const session = (id: string, email: string, about: object = {}) => ({ access_token: token(id), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id, aud: 'authenticated', email, user_metadata: about } });
+  const failure = (code: string) => ({ code, error_code: code, msg: 'mesaj în engleză' });
+  async function auth(path: string, grant: string | null, body: Record<string, string> | null): Promise<[number, unknown?]> {
+    if (path === 'token' && grant === 'password') {
+      const id = body?.email === ADMIN.email && body.password === ADMIN.password ? db.admin : body?.email === OTHER.email && body.password === OTHER.password ? db.other : null;
+      return id ? [200, session(id, body!.email)] : [400, failure('invalid_credentials')];
+    }
+    if (path === 'token' && grant === 'id_token') {
+      const { email, name, picture, nonce } = JSON.parse(Buffer.from(body!.id_token.split('.')[1], 'base64').toString()) as NonNullable<Person> & { nonce: string };
+      // Ca la Supabase: dovada este bună numai cu același cuvânt, iar regula pentru conturile noi se întreabă întâi.
+      if (body!.provider !== 'google' || createHash('sha256').update(body!.nonce).digest('hex') !== nonce) return [400, failure('bad_jwt')];
+      const find = async () => (await db.look<{ id: string }>(`select id from auth.users where email = '${email}'`))[0]?.id;
+      if (!await find()) {
+        const [{ said }] = await db.auth<{ said: { error?: object } }>('select public.only_google($1) as said', [{ user: { email, app_metadata: { provider: 'google' } } }]);
+        if (said.error) return [403, failure('hook_rejected')];
+        await db.owner(`insert into auth.users (email) values ('${email}')`);
+      }
+      return [200, session((await find())!, email, { full_name: name, ...(picture && { avatar_url: picture }) })];
+    }
+    return [204];
   }
 
   const handle = async (route: Route) => {
@@ -61,16 +87,11 @@ export async function fakeSupabase(ask: Ask) {
     const bearer = /^Bearer [^.]+\.([^.]+)\./.exec(headers.authorization ?? '')?.[1];
     const user = bearer ? JSON.parse(Buffer.from(bearer, 'base64url').toString()).sub as string : null;
     const json = () => { try { return request.postDataJSON() as Record<string, unknown>; } catch { return null; } };
-    if (path === '/auth/v1/token') {
-      const given = json() as { email: string; password: string };
-      const id = [[ADMIN, db.admin], [OTHER, db.other]].find(([a]) => (a as typeof ADMIN).email === given.email && (a as typeof ADMIN).password === given.password)?.[1] as string | undefined;
-      return id ? reply(200, { access_token: token(id), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id, aud: 'authenticated', email: given.email } }) : reply(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
-    }
-    if (path.startsWith('/auth/')) return reply(204);
+    if (path.startsWith('/auth/v1/')) return reply(...await auth(path.slice(9), url.searchParams.get('grant_type'), json() as Record<string, string> | null));
     if (path.startsWith('/rest/v1/')) {
       try {
-        const out = await rest(user, path.slice(9), url.searchParams, method, json(), /pgrst\.object/.test(headers.accept ?? ''));
-        return reply(method === 'POST' ? 201 : 200, out ?? null);
+        const rows = await rest(user, path.slice(9), url.searchParams, method, json(), headers.prefer ?? ''), single = /pgrst\.object/.test(headers.accept ?? '');
+        return reply(method === 'POST' ? 201 : 200, (single ? (rows as unknown[])[0] : rows) ?? null);
       } catch (e) { const error = e as Error & { code?: string }; return reply(error.code === '42501' ? 403 : 400, { code: error.code, message: error.message, details: null, hint: null }); }
     }
     if (path === '/functions/v1/grile') {
@@ -94,5 +115,7 @@ export async function fakeSupabase(ask: Ask) {
     if (method === 'DELETE') { for (const p of (json()?.prefixes ?? []) as string[]) images.delete(p); return reply(200, []); }
     return reply(404, { message: `Neprevăzut: ${method} ${path}` });
   };
-  return { db, images, published, handle, host: `${HOST}/**` };
+  /** Leagă o pagină de server și de Google. */
+  const connect = async (page: Page) => { await page.route(`${HOST}/**`, handle); await connectGoogle(page, () => google.person); };
+  return { db, images, published, google, connect, handle, host: `${HOST}/**` };
 }

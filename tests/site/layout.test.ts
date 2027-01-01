@@ -1,7 +1,7 @@
 // Fiecare ecran, pe fiecare mărime: nimic ieșit din pagină, nimic acoperit, totul ușor de atins și de citit.
 import { describe, expect, it } from 'vitest';
 import { getExams } from '@/lib/content';
-import type { Attempts } from '@/lib/attempts';
+import type { Attempt } from '@/lib/attempts';
 import { examTime } from '@/lib/exam';
 import { inspect, violations } from './checks';
 import { answered, button, open, pick, PHONE, QUESTIONS, solveAt, withBrowser, type Page } from './helpers';
@@ -10,8 +10,8 @@ withBrowser();
 const some = answered(['bio-001', 'bio-002', 'bio-003'], ['bio-003']);
 const verify = async (page: Page) => { await pick(page, 'A'); await button(page, 'Verifică').click(); await page.locator('[data-answer]').waitFor(); await button(page, 'Copiază grila').click(); await button(page, 'Grila este copiată').waitFor(); };
 /** Un test început acum `ago` milisecunde, cu unele răspunsuri greșite. Cel terminat rămâne și în lista de pe pagina testului. */
-const [EXAM] = getExams(), exam = (ago: number, end: number | null = null): Attempts => ({ 1: { start: Date.now() - ago, end, correct: 6, answers: Object.fromEntries(EXAM.slice(0, 8).map((q, i) => [q.id, i % 3 === 2 ? q.options.find((o) => o.label !== q.correct)!.label : q.correct])) } });
-type Screen = { name: string; at: string; saved?: typeof some; exams?: Attempts; act?: (page: Page) => Promise<unknown> };
+const [EXAM] = getExams(), exam = (ago: number, end: number | null = null): { attempts: Attempt[] } => ({ attempts: [{ number: 1, size: EXAM.length, start: Date.now() - ago, end, correct: 6, answers: Object.fromEntries(EXAM.slice(0, 8).map((q, i) => [q.id, i % 3 === 2 ? q.options.find((o) => o.label !== q.correct)!.label : q.correct])) }] });
+type Screen = { name: string; at: string; saved?: typeof some; exams?: { attempts: Attempt[] }; act?: (page: Page) => Promise<unknown> };
 const SCREENS: Screen[] = [
   { name: 'acasă, prima vizită', at: '/' },
   { name: 'acasă, cu progres și un test început', at: '/', saved: some, exams: exam(60_000) },
@@ -33,6 +33,9 @@ const SCREENS: Screen[] = [
   { name: 'test, rezultatul', at: '/test/1/', exams: exam(600_000, Date.now()) },
   { name: 'test, o greșeală', at: `/test/1/?grila=${EXAM[2].id}`, exams: exam(600_000, Date.now()) },
   { name: 'test, lista celor date', at: '/test/', exams: exam(600_000, Date.now()) },
+  { name: 'statistici, prima vizită', at: '/cont/' },
+  { name: 'statistici, cu răspunsuri și teste', at: '/cont/', saved: answered(QUESTIONS.map((q) => q.id), ['bio-002', 'bio-003', 'fiz-001']), exams: exam(600_000, Date.now()) },
+  { name: 'ce păstrăm', at: '/confidentialitate/' },
   { name: 'pagina lipsă', at: '/nu-exista' },
 ];
 const TOUCH = [[320, 568], [360, 740], [390, 844], [430, 932], [600, 960], [768, 1024], [820, 1180], [1024, 768], [1180, 820]] as const;
